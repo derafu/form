@@ -94,14 +94,8 @@ final class FormMessagesTest extends TestCase
 
         $this->assertSame(
             [
-                'Derafu\\Form\\Factory\\TranslatingFormFactory::create::{closure}: '
-                    . '$this->translator->trans($text, [], $domain)',
                 'Derafu\\Form\\Loader\\PhpFormLoader::load::{closure}: '
                     . '$translator->trans($id, $parameters, $domain)',
-                'Derafu\\Form\\Processor\\FormDataProcessor::translated: '
-                    . '$message->trans($this->translator, $this->locale)',
-                'Derafu\\Form\\Processor\\FormDataProcessor::resolveErrorMessage: '
-                    . '$e->trans($this->translator, $this->locale)',
                 'Derafu\\Form\\Renderer\\Support\\InputActionResolver::trans: '
                     . '$translatable->trans($this->translator, $this->locale)',
             ],

@@ -89,8 +89,12 @@ final class InputWidgetRenderer implements WidgetRendererInterface
         // Get field name.
         $name = $field->getName();
 
-        // Get field value.
-        $value = $options['value'] ?? $field->getData() ?? null;
+        // Get field value. With `always_empty` the field never shows one (what
+        // was sent, the default of the schema or the option `value`): it
+        // comes out as the form was first drawn.
+        $value = $reader->getBool('always_empty') === true
+            ? null
+            : ($options['value'] ?? $field->getData() ?? null);
 
         if ($type === 'percent' || $type === 'float' || $type === 'money') {
             $type = 'number';

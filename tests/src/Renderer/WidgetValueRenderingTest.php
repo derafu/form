@@ -15,6 +15,7 @@ namespace Derafu\TestsForm\Renderer;
 use Derafu\Form\Factory\ChoicesShorthand;
 use Derafu\Form\Factory\FormFactory;
 use Derafu\Form\FormDefinition;
+use Derafu\Form\Renderer\Widget\InputWidgetRenderer;
 use Derafu\Form\Renderer\Widget\RadioWidgetRenderer;
 use Derafu\Form\Renderer\Widget\SelectWidgetRenderer;
 use Derafu\Form\Renderer\Widget\TextareaWidgetRenderer;
@@ -29,6 +30,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\Attributes\UsesTrait;
 use PHPUnit\Framework\TestCase;
+use Twig\Error\RuntimeError;
 
 /**
  * A control shows the value that the form has: the one that was sent or, if
@@ -38,6 +40,7 @@ use PHPUnit\Framework\TestCase;
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\ChainWidgetRendererProvider::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\FormTemplatePathProvider::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\FormExtensionProvider::class)]
+#[CoversClass(InputWidgetRenderer::class)]
 #[CoversClass(RadioWidgetRenderer::class)]
 #[CoversClass(SelectWidgetRenderer::class)]
 #[CoversClass(TextareaWidgetRenderer::class)]
@@ -61,7 +64,6 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\Derafu\Form\Renderer\Support\InputActionResolver::class)]
 #[UsesClass(\Derafu\Form\Renderer\WidgetRendererProvider::class)]
 #[UsesClass(\Derafu\Form\Renderer\WidgetRendererRegistry::class)]
-#[UsesClass(\Derafu\Form\Renderer\Widget\InputWidgetRenderer::class)]
 #[UsesClass(\Derafu\Form\Renderer\Widget\SliderWidgetRenderer::class)]
 #[UsesClass(\Derafu\Form\Rules\FormRules::class)]
 #[UsesClass(\Derafu\Form\Schema\ArraySchema::class)]
@@ -167,6 +169,81 @@ final class WidgetValueRenderingTest extends TestCase
 
         /** @var array<string, mixed> */
         return json_decode($matches[1], true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    // Input.
+
+    #[Test]
+    public function anInputShowsTheValueThatWasSentBeforeTheDefaultAlsoWhenItIsAPassword(): void
+    {
+        $html = $this->render(['type' => 'string', 'default' => 'by-default'], ['type' => 'password'], ['field' => 'sent']);
+
+        $this->assertMatchesRegularExpression('/<input[^>]*type="password"[^>]*value="sent"/', $html);
+    }
+
+    #[Test]
+    public function anInputThatIsNotAlwaysEmptyKeepsShowingItsValue(): void
+    {
+        foreach ([[], ['always_empty' => false]] as $options) {
+            $html = $this->render(['type' => 'string'], ['type' => 'password'] + $options, ['field' => 'sent']);
+
+            $this->assertMatchesRegularExpression('/<input[^>]*value="sent"/', $html);
+        }
+    }
+
+    #[Test]
+    public function anInputThatIsAlwaysEmptyDoesNotShowTheValueThatWasSent(): void
+    {
+        $html = $this->render(['type' => 'string'], ['type' => 'password', 'always_empty' => true], ['field' => 'sent']);
+
+        $this->assertMatchesRegularExpression('/<input[^>]*type="password"[^>]*name="field"/', $html);
+        $this->assertStringNotContainsString('sent', $html);
+        $this->assertStringNotContainsString('value=', $html);
+    }
+
+    #[Test]
+    public function anInputThatIsAlwaysEmptyDoesNotShowTheDefaultNorTheOptionValue(): void
+    {
+        $html = $this->render(['type' => 'string', 'default' => 'by-default'], ['type' => 'password', 'always_empty' => true, 'value' => 'by-option']);
+
+        $this->assertStringNotContainsString('by-default', $html);
+        $this->assertStringNotContainsString('by-option', $html);
+        $this->assertStringNotContainsString('value=', $html);
+    }
+
+    #[Test]
+    public function anInputThatIsAlwaysEmptyOnlyAffectsItself(): void
+    {
+        $definition = [
+            'options' => ['csrf_protection' => false],
+            'schema' => [
+                'type' => 'object',
+                'properties' => ['name' => ['type' => 'string', 'title' => 'Name'], 'secret' => ['type' => 'string', 'title' => 'Secret']],
+            ],
+            'uischema' => [
+                'type' => 'VerticalLayout',
+                'elements' => [
+                    ['type' => 'Control', 'scope' => '#/properties/name'],
+                    ['type' => 'Control', 'scope' => '#/properties/secret', 'options' => ['type' => 'password', 'always_empty' => true]],
+                ],
+            ],
+            'data' => ['name' => 'Ana', 'secret' => 'hidden-value'],
+        ];
+        $form = (new FormFactory(new TypeResolver(new TypeRegistry(new TypeProvider()))))->create($definition);
+
+        $html = html_entity_decode((new FormTestContainer())->getFormRenderer()->render($form));
+
+        $this->assertMatchesRegularExpression('/<input[^>]*name="name"[^>]*value="Ana"/', $html);
+        $this->assertStringNotContainsString('hidden-value', $html);
+    }
+
+    #[Test]
+    public function anAlwaysEmptyThatIsNotABooleanIsRefused(): void
+    {
+        $this->expectException(RuntimeError::class);
+        $this->expectExceptionMessage('The key "always_empty" must be of type bool, string given.');
+
+        $this->render(['type' => 'string'], ['type' => 'password', 'always_empty' => 'yes'], ['field' => 'sent']);
     }
 
     // Select.

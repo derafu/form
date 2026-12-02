@@ -80,6 +80,14 @@ final class TypeResolverTest extends TestCase
             'a negative integer as string' => ['-42', IntegerType::class],
             'an integer above the range' => ['99999999999999999999', TextType::class],
             'an integer below the range' => ['-99999999999999999999', TextType::class],
+            'the largest integer as string' => [(string) PHP_INT_MAX, IntegerType::class],
+            'the integer above the largest as string' => ['9223372036854775808', TextType::class],
+            'the smallest integer as string' => [(string) PHP_INT_MIN, IntegerType::class],
+            'the integer below the smallest as string' => ['-9223372036854775809', TextType::class],
+            'an integer as string with a space before' => [' 42', IntegerType::class],
+            'an integer as string with a space after' => ['42 ', IntegerType::class],
+            'a decimal as string' => ['1.5', FloatType::class],
+            'a negative decimal as string' => ['-1.5', FloatType::class],
             'an email' => ['a@b.cl', EmailType::class],
             'a text' => ['hello', TextType::class],
         ];
@@ -93,6 +101,49 @@ final class TypeResolverTest extends TestCase
     public function shouldGuessTheTypeOfAValue(mixed $value, string $expected): void
     {
         $this->assertInstanceOf($expected, $this->resolver()->guess($value));
+    }
+
+    #[Test]
+    public function shouldGuessTheTypeOfATextThatIsGivenAsText(): void
+    {
+        $this->assertInstanceOf(EmailType::class, $this->resolver()->guessStringType('a@b.cl'));
+        $this->assertInstanceOf(TextType::class, $this->resolver()->guessStringType('hello'));
+    }
+
+    #[Test]
+    public function shouldGuessTheTypeOfAnIntegerTextWithALineBreakAtTheEndWithoutFailing(): void
+    {
+        // PHP reads "5\n" as a number, so it is an integer.
+        $this->assertInstanceOf(IntegerType::class, $this->resolver()->guess("5\n"));
+        $this->assertInstanceOf(IntegerType::class, $this->resolver()->guess("-5\n"));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function bigIntegersWithSpacesProvider(): array
+    {
+        return [
+            'a space before' => [' 99999999999999999999'],
+            'a line break after' => ["99999999999999999999\n"],
+            'a form feed before and a space after' => ["\f-99999999999999999999 "],
+            'the largest integer plus one and a space after' => ['9223372036854775808 '],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('bigIntegersWithSpacesProvider')]
+    public function shouldGuessAnIntegerOutOfRangeAsTextWhateverSpacesItHas(string $value): void
+    {
+        $this->assertInstanceOf(TextType::class, $this->resolver()->guess($value));
+    }
+
+    #[Test]
+    public function shouldGuessAnIntegerInRangeWithSpacesAsAnInteger(): void
+    {
+        foreach ([' 42', '42 ', "\t-42\n", ' 9223372036854775807 ', "-9223372036854775808\f"] as $value) {
+            $this->assertInstanceOf(IntegerType::class, $this->resolver()->guess($value), (string) json_encode($value));
+        }
     }
 
     #[Test]

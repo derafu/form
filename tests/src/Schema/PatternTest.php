@@ -35,6 +35,7 @@ final class PatternTest extends TestCase
             'with a slash' => ['^a/b$', '/^a\\/b$/', 'a/b', true],
             'with a slash already escaped' => ['^a\\/b$', '/^a\\/b$/', 'a/b', true],
             'with an escaped backslash and a slash' => ['^a\\\\/b$', '/^a\\\\\\/b$/', 'a\\/b', true],
+            'with an escaped slash at the end' => ['a\\/', '/a\\//', 'a/', true],
             'with two slashes' => ['a//b', '/a\\/\\/b/', 'a//b', true],
             'empty' => ['', '//', '', true],
             'that does not match' => ['^a/b$', '/^a\\/b$/', 'ab', false],

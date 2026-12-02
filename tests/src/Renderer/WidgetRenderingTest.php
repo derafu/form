@@ -26,6 +26,7 @@ use Derafu\TestsForm\Fixture\FormTestContainer;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException;
 use Derafu\Value\Exception\TypeMismatchException;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\Attributes\UsesClass;
@@ -836,5 +837,478 @@ final class WidgetRenderingTest extends TestCase
         $this->assertMatchesRegularExpression('/<input[^>]*name="contact\[city\]"(?![^>]*required)/', $html);
         $this->assertSame(1, substr_count($html, self::ASTERISK));
         $this->assertStringContainsString('for="contact[address]_field"', $html);
+    }
+
+    /**
+     * The attributes of the input of the field `field`.
+     *
+     * @return array<string, string> A boolean attribute has its own name as value.
+     */
+    private function inputAttributes(string $html): array
+    {
+        $this->assertSame(1, preg_match('/<input\b[^>]*\bname="field(?:\[\])?"[^>]*>/', $html, $tag), 'The input of the field must be drawn.');
+
+        preg_match_all('/\s([a-z-]+)(?:="([^"]*)")?/', $tag[0] ?? '', $found, PREG_SET_ORDER);
+        $attributes = [];
+        foreach ($found as $attribute) {
+            $attributes[$attribute[1]] = $attribute[2] ?? $attribute[1];
+        }
+
+        return $attributes;
+    }
+
+    #[Test]
+    public function shouldDrawAnInputWithTheNameTheIdAndTheClassOfAText(): void
+    {
+        $attributes = $this->inputAttributes($this->row([], []));
+
+        $this->assertSame('text', $attributes['type']);
+        $this->assertSame('field', $attributes['name']);
+        $this->assertSame('field_field', $attributes['id']);
+        $this->assertSame('form-control', $attributes['class']);
+    }
+
+    #[Test]
+    public function shouldMarkTheInputOfAFieldWithErrorsAndOnlyThatOne(): void
+    {
+        $withErrors = $this->inputAttributes($this->row([], [], [], ['errors' => ['field' => ['Bad']]]));
+        $this->assertSame('form-control is-invalid', $withErrors['class']);
+
+        $valid = $this->inputAttributes($this->row([], []));
+        $this->assertSame('form-control', $valid['class']);
+    }
+
+    #[Test]
+    public function shouldPutTheExtraClassAfterTheOthersSeparatedBySpaces(): void
+    {
+        $attributes = $this->inputAttributes(
+            $this->row([], [], ['widget_class' => 'extra'], ['errors' => ['field' => ['Bad']]])
+        );
+
+        $this->assertSame('form-control is-invalid extra', $attributes['class']);
+    }
+
+    #[Test]
+    public function shouldGiveEachTypeOfInputItsClass(): void
+    {
+        $range = $this->inputAttributes($this->row([], [], ['attr' => ['type' => 'range']], ['errors' => ['field' => ['Bad']]]));
+        $this->assertSame('form-control form-range is-invalid', $range['class']);
+
+        $checkbox = $this->inputAttributes($this->row([], [], ['attr' => ['type' => 'checkbox']], ['errors' => ['field' => ['Bad']]]));
+        $this->assertSame('form-check-input is-invalid', $checkbox['class']);
+
+        $number = $this->inputAttributes($this->row([], [], ['attr' => ['type' => 'number']]));
+        $this->assertSame('form-control', $number['class']);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function provideTypesThatAreANumber(): array
+    {
+        return ['percent' => ['percent'], 'float' => ['float'], 'money' => ['money']];
+    }
+
+    #[Test]
+    #[DataProvider('provideTypesThatAreANumber')]
+    public function shouldDrawAnInputOfANumberForAPercentAFloatAndMoney(string $type): void
+    {
+        $attributes = $this->inputAttributes($this->row([], [], ['type' => $type]));
+
+        $this->assertSame('number', $attributes['type']);
+    }
+
+    #[Test]
+    public function shouldShowTheValueThatIsGivenBeforeTheDataOfTheField(): void
+    {
+        $attributes = $this->inputAttributes(
+            $this->row(['default' => 'from the data'], [], ['value' => 'from the option'])
+        );
+        $this->assertSame('from the option', $attributes['value']);
+
+        $attributes = $this->inputAttributes($this->row(['default' => 'from the data'], []));
+        $this->assertSame('from the data', $attributes['value']);
+    }
+
+    #[Test]
+    public function shouldLimitTheLengthAndThePatternOfAText(): void
+    {
+        $attributes = $this->inputAttributes($this->row(['minLength' => 2, 'maxLength' => 8, 'pattern' => '^[a-z]+$'], []));
+        $this->assertSame('2', $attributes['minlength']);
+        $this->assertSame('8', $attributes['maxlength']);
+        $this->assertSame('^[a-z]+$', $attributes['pattern']);
+
+        $attributes = $this->inputAttributes($this->row([], []));
+        $this->assertArrayNotHasKey('minlength', $attributes);
+        $this->assertArrayNotHasKey('maxlength', $attributes);
+        $this->assertArrayNotHasKey('pattern', $attributes);
+    }
+
+    #[Test]
+    public function shouldLimitTheValueOfANumber(): void
+    {
+        $attributes = $this->inputAttributes($this->row(['type' => 'integer', 'minimum' => 3, 'maximum' => 9], []));
+        $this->assertSame('3', $attributes['min']);
+        $this->assertSame('9', $attributes['max']);
+
+        $attributes = $this->inputAttributes($this->row(['type' => 'integer'], []));
+        $this->assertArrayNotHasKey('min', $attributes);
+        $this->assertArrayNotHasKey('max', $attributes);
+    }
+
+    #[Test]
+    public function shouldMakeAFileMultipleOnlyWhenTheControlSaysSo(): void
+    {
+        $multiple = $this->inputAttributes($this->row([], ['options' => ['widget' => 'file', 'multiple' => true]]));
+        $this->assertSame('field[]', $multiple['name']);
+        $this->assertSame('multiple', $multiple['multiple']);
+
+        $single = $this->inputAttributes($this->row([], ['options' => ['widget' => 'file']]));
+        $this->assertSame('field', $single['name']);
+        $this->assertArrayNotHasKey('multiple', $single);
+
+        $text = $this->inputAttributes($this->row([], ['options' => ['multiple' => true]]));
+        $this->assertSame('field', $text['name']);
+        $this->assertArrayNotHasKey('multiple', $text);
+    }
+
+    #[Test]
+    public function shouldMakeAnInputReadonlyWhenTheSchemaOrTheControlSaysSo(): void
+    {
+        $schema = $this->inputAttributes($this->row(['readOnly' => true], []));
+        $this->assertSame('readonly', $schema['readonly']);
+
+        $control = $this->inputAttributes($this->row([], ['options' => ['readonly' => true]]));
+        $this->assertSame('readonly', $control['readonly']);
+
+        $neither = $this->inputAttributes($this->row([], []));
+        $this->assertArrayNotHasKey('readonly', $neither);
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, string}>
+     */
+    public static function provideSlidersWithoutValue(): array
+    {
+        return [
+            'the limits that are the default ones' => [[], '50'],
+            'the limits of the schema' => [['minimum' => 10, 'maximum' => 20], '15'],
+            'a middle that is half and rounds up' => [['minimum' => 0, 'maximum' => 3], '2'],
+            'a middle that is a quarter and rounds down' => [['minimum' => 0, 'maximum' => 2.5], '1'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $property
+     */
+    #[Test]
+    #[DataProvider('provideSlidersWithoutValue')]
+    public function shouldPutTheSliderWithoutValueInTheMiddleOfItsLimits(array $property, string $expected): void
+    {
+        $attributes = $this->inputAttributes(
+            $this->row(['type' => 'number'] + $property, ['options' => ['widget' => 'slider']])
+        );
+
+        $this->assertSame($expected, $attributes['value']);
+    }
+
+    #[Test]
+    public function shouldLimitASliderOfANumberWithTheSchema(): void
+    {
+        $attributes = $this->inputAttributes(
+            $this->row(['type' => 'number', 'minimum' => 0.5, 'maximum' => 9.5, 'multipleOf' => 0.5], ['options' => ['widget' => 'slider']])
+        );
+
+        $this->assertSame('0.5', $attributes['min']);
+        $this->assertSame('9.5', $attributes['max']);
+        $this->assertSame('0.5', $attributes['step']);
+    }
+
+    #[Test]
+    public function shouldPutTheSliderWithoutValueInTheMiddleOfTheLimitsOfItsControl(): void
+    {
+        $attributes = $this->inputAttributes(
+            $this->row(['type' => 'number'], ['options' => ['widget' => 'slider', 'min' => 10, 'max' => 20]])
+        );
+
+        $this->assertSame('10', $attributes['min']);
+        $this->assertSame('20', $attributes['max']);
+        $this->assertSame('15', $attributes['value']);
+    }
+
+    #[Test]
+    public function shouldDrawASliderForAFieldThatIsNotANumber(): void
+    {
+        $attributes = $this->inputAttributes($this->row([], ['options' => ['widget' => 'slider']]));
+
+        $this->assertSame('0', $attributes['min']);
+        $this->assertSame('100', $attributes['max']);
+        $this->assertSame('1', $attributes['step']);
+    }
+
+    #[Test]
+    public function shouldAddTheAttributesOfTheOptionsToASlider(): void
+    {
+        $attributes = $this->inputAttributes(
+            $this->row(['type' => 'integer'], ['options' => ['widget' => 'slider']], ['attr' => ['data-x' => 'y']])
+        );
+
+        $this->assertSame('y', $attributes['data-x']);
+    }
+
+    #[Test]
+    public function shouldShowTheValueOfASliderWithItsUnitAndItsLabel(): void
+    {
+        $html = $this->row(
+            ['type' => 'integer'],
+            ['options' => ['widget' => 'slider']],
+            ['value' => 30, 'unit' => 'km', 'label' => 'Distance']
+        );
+
+        $this->assertMatchesRegularExpression('~<div class="slider-value">\s*<span>30</span>\s*km\s*</div>~', $html);
+        $this->assertMatchesRegularExpression('~<label class="form-label" for="field_field">\s*Distance\s*</label>~', $html);
+    }
+
+    #[Test]
+    public function shouldShowTheErrorMessageOfASliderWithErrors(): void
+    {
+        $html = $this->row(
+            ['type' => 'integer'],
+            ['options' => ['widget' => 'slider']],
+            ['error_message' => 'Pick a smaller one'],
+            ['errors' => ['field' => ['Bad']]]
+        );
+        $this->assertMatchesRegularExpression('~<div class="invalid-feedback">\s*Pick a smaller one\s*</div>~', $html);
+
+        $valid = $this->row(['type' => 'integer'], ['options' => ['widget' => 'slider']], ['error_message' => 'Pick a smaller one']);
+        $this->assertStringNotContainsString('Pick a smaller one', $valid);
+    }
+
+    #[Test]
+    public function shouldShowTheValueOfASliderUnlessTheOptionHidesIt(): void
+    {
+        $shown = $this->row(['type' => 'integer'], ['options' => ['widget' => 'slider']], ['value' => 30]);
+        $this->assertStringContainsString('<div class="slider-value">', $shown);
+
+        $hidden = $this->row(['type' => 'integer'], ['options' => ['widget' => 'slider']], ['value' => 30, 'show_value' => false]);
+        $this->assertStringNotContainsString('slider-value">', $hidden);
+    }
+
+    /**
+     * The attributes of the textarea of the field `field`, and its content.
+     *
+     * @return array{array<string, string>, string}
+     */
+    private function textarea(string $html): array
+    {
+        $this->assertSame(1, preg_match('~<textarea\b([^>]*)>(.*?)</textarea>~s', $html, $found), 'The textarea of the field must be drawn.');
+
+        preg_match_all('/\s([a-z-]+)(?:="([^"]*)")?/', ' ' . ($found[1] ?? ''), $attributes, PREG_SET_ORDER);
+        $result = [];
+        foreach ($attributes as $attribute) {
+            $result[$attribute[1]] = $attribute[2] ?? $attribute[1];
+        }
+
+        return [$result, html_entity_decode($found[2] ?? '')];
+    }
+
+    #[Test]
+    public function shouldDrawATextareaWithTheNameTheIdAndTheClassOfTheState(): void
+    {
+        [$attributes] = $this->textarea($this->row([], ['options' => ['widget' => 'textarea']]));
+        $this->assertSame('field', $attributes['name']);
+        $this->assertSame('field_field', $attributes['id']);
+        $this->assertSame('form-control', $attributes['class']);
+
+        [$attributes] = $this->textarea(
+            $this->row([], ['options' => ['widget' => 'textarea']], ['widget_class' => 'extra'], ['errors' => ['field' => ['Bad']]])
+        );
+        $this->assertSame('form-control is-invalid extra', $attributes['class']);
+    }
+
+    #[Test]
+    public function shouldDrawATextareaWithTheRowsAndTheColumnsThatAreGivenOrTheDefaultOnes(): void
+    {
+        [$attributes] = $this->textarea($this->row([], ['options' => ['widget' => 'textarea']]));
+        $this->assertSame('5', $attributes['rows']);
+        $this->assertSame('40', $attributes['cols']);
+
+        [$attributes] = $this->textarea($this->row([], ['options' => ['widget' => 'textarea', 'rows' => 8, 'cols' => 60]], ['rows' => 8, 'cols' => 60]));
+        $this->assertSame('8', $attributes['rows']);
+        $this->assertSame('60', $attributes['cols']);
+    }
+
+    /**
+     * @return array<string, array{int, string}>
+     */
+    public static function provideRowsOfAFloatingTextarea(): array
+    {
+        return [
+            'no rows' => [0, 'height: calc(1 * 1.25rem + 2.25rem + 2px)'],
+            'one row' => [1, 'height: calc(1 * 1.25rem + 2.25rem + 2px)'],
+            'two rows' => [2, 'height: calc(2 * 1.25rem + 2.25rem + 2px)'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('provideRowsOfAFloatingTextarea')]
+    public function shouldGiveAFloatingTextareaAtLeastTheHeightOfOneRow(int $rows, string $style): void
+    {
+        [$attributes] = $this->textarea(
+            $this->row([], ['options' => ['widget' => 'textarea']], ['rows' => $rows, 'floating_labels' => true])
+        );
+
+        $this->assertSame($style, $attributes['style']);
+    }
+
+    #[Test]
+    public function shouldShowInTheTextareaTheValueThatIsGivenBeforeTheDataOfTheField(): void
+    {
+        [, $content] = $this->textarea(
+            $this->row(['default' => 'from the data'], ['options' => ['widget' => 'textarea']], ['value' => 'from the option'])
+        );
+        $this->assertSame('from the option', $content);
+
+        [, $content] = $this->textarea($this->row(['default' => 'from the data'], ['options' => ['widget' => 'textarea']]));
+        $this->assertSame('from the data', $content);
+    }
+
+    #[Test]
+    public function shouldLimitTheLengthOfATextarea(): void
+    {
+        [$attributes] = $this->textarea($this->row(['minLength' => 3, 'maxLength' => 300], ['options' => ['widget' => 'textarea']]));
+        $this->assertSame('3', $attributes['minlength']);
+        $this->assertSame('300', $attributes['maxlength']);
+
+        [$attributes] = $this->textarea($this->row([], ['options' => ['widget' => 'textarea']]));
+        $this->assertArrayNotHasKey('minlength', $attributes);
+        $this->assertArrayNotHasKey('maxlength', $attributes);
+    }
+
+    /**
+     * The values of the field `field` that are checked in a group of checkboxes.
+     *
+     * @return list<string>
+     */
+    private function checkedChoices(string $html): array
+    {
+        preg_match_all('~<input\b[^>]*>~', $html, $inputs);
+        $checked = [];
+        foreach ($inputs[0] as $input) {
+            if (str_contains($input, ' checked')) {
+                preg_match('~\bvalue="([^"]*)"~', $input, $value);
+                $checked[] = $value[1] ?? '';
+            }
+        }
+
+        return $checked;
+    }
+
+    #[Test]
+    public function shouldDrawTheCheckboxesWithTheClassOfTheState(): void
+    {
+        $html = $this->row(
+            ['type' => 'array', 'items' => ['enum' => ['a', 'b']]],
+            [],
+            ['widget_class' => 'extra'],
+            ['errors' => ['field' => ['Bad']]]
+        );
+
+        $this->assertSame(2, substr_count($html, 'class="form-check-input is-invalid extra"'));
+    }
+
+    /**
+     * @return array<string, array{mixed, list<string>}>
+     */
+    public static function provideValuesOfCheckboxes(): array
+    {
+        return [
+            'a list of values' => [['a', 'b'], ['a', 'b']],
+            'one value of the list' => [['b'], ['b']],
+            'a single value' => ['b', ['b']],
+            'an empty text' => ['', []],
+            'null' => [null, []],
+            'an empty list' => [[], []],
+        ];
+    }
+
+    /**
+     * @param list<string> $expected
+     */
+    #[Test]
+    #[DataProvider('provideValuesOfCheckboxes')]
+    public function shouldCheckTheChoicesThatTheValueHas(mixed $value, array $expected): void
+    {
+        $html = $this->row(
+            ['type' => 'array', 'items' => ['enum' => ['a', 'b', 'c']]],
+            [],
+            ['value' => $value]
+        );
+
+        $this->assertSame($expected, $this->checkedChoices($html));
+    }
+
+    #[Test]
+    public function shouldCheckNoChoiceWhenTheValueIsEmptyAndOneOfTheChoicesIsZero(): void
+    {
+        foreach ([null, ''] as $value) {
+            $html = $this->row(
+                ['type' => 'array', 'items' => ['type' => 'integer', 'enum' => [0, 1]]],
+                [],
+                ['value' => $value]
+            );
+
+            $this->assertSame([], $this->checkedChoices($html));
+        }
+    }
+
+    #[Test]
+    public function shouldDrawEachRadioWithItsTypeAndTheAttributesOfTheOptions(): void
+    {
+        $html = $this->row(
+            ['enum' => ['a', 'b']],
+            ['options' => ['widget' => 'radio']],
+            ['attr' => ['data-x' => 'y']]
+        );
+
+        preg_match_all('~<input\b[^>]*>~', $html, $inputs);
+        $this->assertCount(2, $inputs[0]);
+        foreach ($inputs[0] as $input) {
+            $this->assertStringContainsString('type="radio"', $input);
+            $this->assertStringContainsString('data-x="y"', $input);
+            $this->assertStringContainsString('name="field"', $input);
+        }
+    }
+
+    #[Test]
+    public function shouldDrawASelectWithItsIdAndTheAttributesOfTheOptions(): void
+    {
+        $html = $this->row(['enum' => ['a', 'b']], [], ['attr' => ['data-x' => 'y']]);
+
+        $this->assertMatchesRegularExpression('~<select\b[^>]*\bid="field_field"[^>]*>~', $html);
+        $this->assertMatchesRegularExpression('~<select\b[^>]*\bdata-x="y"[^>]*>~', $html);
+    }
+
+    #[Test]
+    public function shouldSelectTheValueThatIsGivenBeforeTheDataOfTheField(): void
+    {
+        $html = $this->row(['enum' => ['a', 'b'], 'default' => 'b'], [], ['value' => 'a']);
+        $this->assertMatchesRegularExpression('~<option value="a" selected="selected">~', $html);
+        $this->assertDoesNotMatchRegularExpression('~<option value="b" selected~', $html);
+
+        $html = $this->row(['enum' => ['a', 'b'], 'default' => 'b'], []);
+        $this->assertMatchesRegularExpression('~<option value="b" selected="selected">~', $html);
+    }
+
+    #[Test]
+    public function shouldWriteTheCascadeOfASelectWithTheSlashesAndTheLettersAsTheyAre(): void
+    {
+        $html = $this->row(
+            ['enum' => ['a', 'b']],
+            ['options' => ['cascade' => ['url' => '/api/ciudades', 'title' => 'Año']]]
+        );
+
+        $this->assertSame(1, preg_match('~\bdata-cascade="(\{.*?\})"~', $html, $cascade));
+        $this->assertSame('{"url":"/api/ciudades","title":"Año"}', $cascade[1] ?? '');
     }
 }

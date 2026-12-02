@@ -124,7 +124,6 @@ final class FormFactory implements FormFactoryInterface
         }
 
         return [
-            'type' => 'object',
             'properties' => $properties,
             'required' => [],
         ];
@@ -154,7 +153,6 @@ final class FormFactory implements FormFactoryInterface
         }
 
         return [
-            'type' => 'VerticalLayout',
             'elements' => $elements,
         ];
     }

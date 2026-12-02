@@ -19,12 +19,14 @@ use Derafu\Form\Type\DateType;
 use Derafu\Form\Type\DurationType;
 use Derafu\Form\Type\MonthType;
 use Derafu\Form\Type\TelephoneType;
+use Derafu\Form\Type\TextType;
 use Derafu\Form\Type\TimeType;
 use Derafu\Form\Type\UriType;
 use Derafu\Form\Type\UuidType;
 use Derafu\Form\Type\WeekType;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -48,6 +50,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(UriType::class)]
 #[CoversClass(UuidType::class)]
 #[CoversClass(WeekType::class)]
+#[UsesClass(TextType::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Schema\Pattern::class)]
 final class TypePatternTest extends TestCase
 {
@@ -299,14 +302,8 @@ final class TypePatternTest extends TestCase
 
     public function testAbstractTypeWithNullPatternReturnsNullGetRegex(): void
     {
-        // Use an anonymous class to exercise the null-PATTERN branch in
-        // AbstractType::getRegex() without introducing a dedicated stub class.
-        $type = new class () extends AbstractType {
-            public function getName(): string
-            {
-                return 'test';
-            }
-        };
+        // A real type that does not declare a pattern.
+        $type = new TextType();
 
         $this->assertNull($type->getRegex());
     }

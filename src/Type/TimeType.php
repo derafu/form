@@ -47,9 +47,9 @@ final class TimeType extends AbstractType
             'type' => 'string',
             'format' => 'time',
 
-            // "23:59:59" (8), "00:00:00" (8).
-            'maxLength' => 14,
-            'minLength' => 8,
+            // "1:30" (4), "23:59:59" (8).
+            'maxLength' => 8,
+            'minLength' => 4,
         ];
     }
 

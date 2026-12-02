@@ -35,6 +35,7 @@ use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use stdClass;
 use Stringable;
+use Twig\Markup;
 
 /**
  * What the types do when they cast a value: they turn a valid one into the
@@ -146,12 +147,7 @@ final class TypeCastValueTest extends TestCase
     #[Test]
     public function shouldCastTextToLowercaseWithTheColorType(): void
     {
-        $text = new class () implements Stringable {
-            public function __toString(): string
-            {
-                return '#ABCDEF';
-            }
-        };
+        $text = new Markup('#ABCDEF', 'UTF-8');
 
         $this->assertSame('#abcdef', (new ColorType())->castValue('#ABCDEF'));
         $this->assertSame('#abcdef', (new ColorType())->castValue($text));
@@ -210,16 +206,7 @@ final class TypeCastValueTest extends TestCase
     #[DataProvider('dateTextObjects')]
     public function shouldPreserveStringableDateInputs(string $class, string $text, string $expected): void
     {
-        $value = new class ($text) implements Stringable {
-            public function __construct(private string $text)
-            {
-            }
-
-            public function __toString(): string
-            {
-                return $this->text;
-            }
-        };
+        $value = new Markup($text, 'UTF-8');
 
         $date = (new $class())->castValue($value);
         $this->assertInstanceOf(DateTimeImmutable::class, $date);

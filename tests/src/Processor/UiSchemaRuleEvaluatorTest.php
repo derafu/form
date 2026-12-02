@@ -26,6 +26,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Stringable;
+use Twig\Markup;
 
 /**
  * Unit tests for UiSchemaRuleEvaluator.
@@ -262,6 +263,51 @@ final class UiSchemaRuleEvaluatorTest extends TestCase
         $this->evaluator->isActive($rule, ['trigger' => 'anything']);
     }
 
+    public function testInvalidPatternDoesNotLeaveTheWarningToPhp(): void
+    {
+        $rule = $this->simpleRule(UiSchemaRuleEffect::SHOW, ['pattern' => '[invalid']);
+
+        error_clear_last();
+        try {
+            $this->evaluator->isActive($rule, ['trigger' => 'anything']);
+            $this->fail('A pattern that is not valid must throw.');
+        } catch (\LogicException) {
+            $this->assertNull(error_get_last());
+        }
+    }
+
+    /**
+     * @return array<string, array{string, array<string, mixed>, bool}>
+     */
+    public static function scopeProvider(): array
+    {
+        return [
+            'a pointer to a field' => ['#/properties/trigger', ['trigger' => 'yes'], true],
+            'a pointer to a field inside another' => ['#/properties/parent/properties/trigger', ['parent' => ['trigger' => 'yes']], true],
+            'a name that is not a pointer' => ['trigger', ['trigger' => 'yes'], true],
+            'a path that is not a pointer' => ['parent.trigger', ['parent' => ['trigger' => 'yes']], true],
+            'a text that has a pointer after something else' => ['x#/properties/trigger', ['trigger' => 'yes'], false],
+            'a text that has something after the pointer in another line' => ["#/properties/trigger\nmore", ['trigger' => 'yes'], false],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('scopeProvider')]
+    public function testTheScopeSaysWhichFieldIsTheTrigger(string $scope, array $data, bool $expected): void
+    {
+        $rule = new UiSchemaRule(
+            UiSchemaRuleEffect::SHOW,
+            new UiSchemaCompositeCondition(
+                UiSchemaCompositeConditionType::AND,
+                [new UiSchemaCondition($scope, ConditionSchema::fromArray(['const' => 'yes']))]
+            )
+        );
+
+        $this->assertSame($expected, $this->evaluator->isActive($rule, $data));
+    }
+
     public function testInvalidPatternReportsWhatPcreSaid(): void
     {
         $rule = $this->simpleRule(UiSchemaRuleEffect::SHOW, ['pattern' => '[invalid']);
@@ -294,12 +340,7 @@ final class UiSchemaRuleEvaluatorTest extends TestCase
     public function testPatternReadsAnObjectWithTextAsItsText(): void
     {
         $rule = $this->simpleRule(UiSchemaRuleEffect::SHOW, ['pattern' => '^text$']);
-        $text = new class () implements \Stringable {
-            public function __toString(): string
-            {
-                return 'text';
-            }
-        };
+        $text = new Markup('text', 'UTF-8');
 
         $this->assertTrue($this->evaluator->isActive($rule, ['trigger' => $text]));
     }

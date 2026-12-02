@@ -71,7 +71,7 @@ final class DatetimeType extends AbstractType
 
             // ISO 8601.
             'maxLength' => 35,
-            'minLength' => 16,
+            'minLength' => 19,
         ];
     }
 

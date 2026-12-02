@@ -40,7 +40,7 @@ use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\Attributes\UsesTrait;
 use PHPUnit\Framework\TestCase;
 use stdClass;
-use Stringable;
+use Twig\Markup;
 
 /**
  * Tests for ProcessResult.
@@ -391,12 +391,7 @@ final class ProcessResultTest extends TestCase
         yield 'boolean' => [false];
         yield 'float' => [1.5];
         yield 'object' => [new stdClass()];
-        yield 'Stringable' => [new class () implements Stringable {
-            public function __toString(): string
-            {
-                return 'data';
-            }
-        }];
+        yield 'Stringable' => [new Markup('data', 'UTF-8')];
     }
 
     #[DataProvider('nonArrayProcessedData')]

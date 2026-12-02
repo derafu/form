@@ -12,16 +12,16 @@ declare(strict_types=1);
 
 namespace Derafu\TestsForm\Translation;
 
+use Derafu\Form\Renderer\FormTwigExtension;
 use Derafu\Form\Renderer\Support\InputActionResolver;
 use Derafu\Form\Translation\FormTranslationResourceProvider;
+use Derafu\TestsForm\Fixture\FormTestContainer;
 use Derafu\Translation\Lint\MessageMethod;
 use Derafu\Translation\Lint\MessageReference;
 use Derafu\Twig\Lint\TwigTranslationAudit;
 use Derafu\Twig\Service\TwigService;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
-use Twig\Extension\AbstractExtension;
-use Twig\TwigFunction;
 
 /**
  * The package is translated: every message of its code and of its templates has
@@ -48,28 +48,28 @@ use Twig\TwigFunction;
  *     is audited where it is called.
  */
 #[CoversClass(FormTranslationResourceProvider::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\ChainElementRendererProvider::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\ChainWidgetRendererProvider::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\Element\ControlRenderer::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\ElementRendererProvider::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\ElementRendererRegistry::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\FormRenderer::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\FormTwigExtension::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\Support\InputActionResolver::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\Widget\InputWidgetRenderer::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\Widget\RadioWidgetRenderer::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\Widget\SliderWidgetRenderer::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\WidgetRendererProvider::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\WidgetRendererRegistry::class)]
 final class FormMessagesTest extends TestCase
 {
     public function testThePackageIsTranslated(): void
     {
         $root = dirname(__DIR__, 3);
 
-        // The templates use the functions of the form renderer: they are only
-        // declared here.
-        $renderer = new class () extends AbstractExtension {
-            public function getFunctions(): array
-            {
-                return array_map(
-                    fn (string $name) => new TwigFunction($name, fn () => ''),
-                    [
-                        'form', 'form_body', 'form_start', 'form_end', 'form_label',
-                        'form_errors', 'form_widget', 'form_help', 'form_row',
-                        'form_rest', 'form_enctype', 'form_element', 'form_elements',
-                        'form_csrf', 'form_captcha', 'form_global_errors',
-                    ]
-                );
-            }
-        };
+        // The templates use the functions of the form renderer: the extension
+        // that declares them, with the real renderer.
+        $renderer = new FormTwigExtension((new FormTestContainer())->getFormRenderer());
 
         $report = (new TwigTranslationAudit())->audit(
             $root . '/src',

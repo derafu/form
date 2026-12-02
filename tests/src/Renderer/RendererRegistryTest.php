@@ -12,13 +12,17 @@ declare(strict_types=1);
 
 namespace Derafu\TestsForm\Renderer;
 
-use Derafu\Form\Contract\Renderer\ElementRendererInterface;
-use Derafu\Form\Contract\Renderer\WidgetRendererInterface;
+use Derafu\Form\Renderer\Element\ControlRenderer;
+use Derafu\Form\Renderer\Element\LabelRenderer;
 use Derafu\Form\Renderer\ElementRendererRegistry;
+use Derafu\Form\Renderer\Support\InputActionResolver;
+use Derafu\Form\Renderer\Widget\InputWidgetRenderer;
+use Derafu\Form\Renderer\Widget\TextareaWidgetRenderer;
 use Derafu\Form\Renderer\WidgetRendererRegistry;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -27,13 +31,18 @@ use PHPUnit\Framework\TestCase;
  */
 #[CoversClass(ElementRendererRegistry::class)]
 #[CoversClass(WidgetRendererRegistry::class)]
+#[UsesClass(ControlRenderer::class)]
+#[UsesClass(InputActionResolver::class)]
+#[UsesClass(LabelRenderer::class)]
+#[UsesClass(InputWidgetRenderer::class)]
+#[UsesClass(TextareaWidgetRenderer::class)]
 final class RendererRegistryTest extends TestCase
 {
     #[Test]
     public function shouldGiveTheRendererOfAnElementTypeOrTheFirstOneRegistered(): void
     {
-        $first = $this->createStub(ElementRendererInterface::class);
-        $second = $this->createStub(ElementRendererInterface::class);
+        $first = new ControlRenderer();
+        $second = new LabelRenderer();
         $registry = new ElementRendererRegistry(['A' => $first]);
 
         $this->assertSame($registry, $registry->registerRenderer('B', $second));
@@ -47,8 +56,8 @@ final class RendererRegistryTest extends TestCase
     #[Test]
     public function shouldGiveTheRendererOfAWidgetTypeOrTheFirstOneRegistered(): void
     {
-        $first = $this->createStub(WidgetRendererInterface::class);
-        $second = $this->createStub(WidgetRendererInterface::class);
+        $first = new InputWidgetRenderer();
+        $second = new TextareaWidgetRenderer();
         $registry = new WidgetRendererRegistry(['a' => $first]);
 
         $this->assertSame($registry, $registry->registerRenderer('b', $second));

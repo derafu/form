@@ -69,7 +69,7 @@ final class Label extends AbstractUiSchemaElement implements LabelInterface
     {
         return [
             'type' => $this->getType(),
-            'label' => $this->text,
+            'text' => $this->text,
         ];
     }
 

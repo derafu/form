@@ -39,9 +39,11 @@ final class TypeResolver implements TypeResolverInterface
     public function guess(mixed $value): TypeInterface
     {
         // Handle large integer strings that exceed PHP's integer range.
-        if (is_string($value) && is_numeric($value) && preg_match('/^-?\d+$/', $value)) {
-            $bigNumber = bccomp($value, (string)PHP_INT_MAX, 0) > 0
-                || bccomp($value, (string)PHP_INT_MIN, 0) < 0;
+        // The spaces at the ends are the ones that `is_numeric()` accepts.
+        $number = is_string($value) ? trim($value, " \t\n\r\v\f") : $value;
+        if (is_string($number) && is_numeric($number) && preg_match('/^-?\d+$/', $number)) {
+            $bigNumber = bccomp($number, (string)PHP_INT_MAX, 0) > 0
+                || bccomp($number, (string)PHP_INT_MIN, 0) < 0;
 
             if ($bigNumber) {
                 return $this->typeRegistry->get(TextType::class);

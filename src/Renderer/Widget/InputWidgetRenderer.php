@@ -12,7 +12,11 @@ declare(strict_types=1);
 
 namespace Derafu\Form\Renderer\Widget;
 
+use DateTimeInterface;
 use Derafu\Array\ArrayReader;
+use Derafu\Date\Exception\InvalidDateException;
+use Derafu\Date\Service\Notation\HtmlDateNotation;
+use Derafu\Date\Service\Notation\HtmlDateTimeLocalNotation;
 use Derafu\File\ByteSize;
 use Derafu\Form\Contract\FormFieldInterface;
 use Derafu\Form\Contract\Renderer\FormRendererInterface;
@@ -22,7 +26,6 @@ use Derafu\Form\Contract\Schema\NumberSchemaInterface;
 use Derafu\Form\Contract\Schema\StringSchemaInterface;
 use Derafu\Form\Renderer\Support\RequiredField;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException as InvalidArgumentException;
-use Derafu\Value\ValueCaster;
 use Derafu\Value\ValueType;
 
 /**
@@ -30,6 +33,11 @@ use Derafu\Value\ValueType;
  */
 final class InputWidgetRenderer implements WidgetRendererInterface
 {
+    /**
+     * The inputs whose value is the text of a date or of a time.
+     */
+    private const DATE_TYPES = ['date', 'datetime-local', 'time', 'month', 'week'];
+
     /**
      * Constructor.
      *
@@ -118,9 +126,15 @@ final class InputWidgetRenderer implements WidgetRendererInterface
                 if (filter_var($value, FILTER_VALIDATE_BOOLEAN)) {
                     $attrs['checked'] = 'checked';
                 }
-            } elseif ($type === 'datetime-local') {
-                $date = new \DateTime(ValueCaster::requireString($value));
-                $attrs['value'] = $date->format('Y-m-d\TH:i:s');
+            } elseif ($value instanceof DateTimeInterface && ($type === 'datetime-local' || $type === 'date')) {
+                // A date that was read (a cast): it is written as the field has it,
+                // the day and the time that it shows in its own zone.
+                $text = $this->dateValue($type, $value);
+                if ($text !== null) {
+                    $attrs['value'] = $text;
+                }
+            } elseif (is_array($value) && in_array($type, self::DATE_TYPES, true)) {
+                // A field of a date or a time has a text, never an array: it shows empty.
             } else {
                 if (is_array($value) || is_object($value)) {
                     $value = json_encode($value);
@@ -205,14 +219,6 @@ final class InputWidgetRenderer implements WidgetRendererInterface
         // Apply custom attributes from options.
         $attrs = array_merge($attrs, $customAttrs);
 
-        if (
-            $type === 'checkbox'
-            && isset($attrs['checked'])
-            && $attrs['checked'] === 'checked'
-        ) {
-            $attrs['checked'] = 'checked';
-        }
-
         // Prepare context for template.
         $context = [
             'field' => $field,
@@ -226,5 +232,23 @@ final class InputWidgetRenderer implements WidgetRendererInterface
             'form/widget/input',
             $context
         );
+    }
+
+    /**
+     * Writes a date as the value of a field `date` or `datetime-local`.
+     *
+     * @return string|null The text, or `null` if the field cannot show the date
+     * (the year before 1, or a fraction of the second that the field does not
+     * have): the field shows empty.
+     */
+    private function dateValue(string $type, DateTimeInterface $date): ?string
+    {
+        $notation = $type === 'date' ? new HtmlDateNotation() : new HtmlDateTimeLocalNotation();
+
+        try {
+            return $notation->format($date);
+        } catch (InvalidDateException) {
+            return null;
+        }
     }
 }

@@ -41,7 +41,6 @@ final class PropertySchemaFactory implements PropertySchemaFactoryInterface
         $type = $definition['type'] ?? 'string';
 
         return match ($type) {
-            'string'  => StringSchema::fromArray($definition),
             'number'  => NumberSchema::fromArray($definition),
             'integer' => IntegerSchema::fromArray($definition),
             'array'   => ArraySchema::fromArray($definition),

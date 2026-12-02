@@ -226,6 +226,19 @@ final class FormRulesResolverTest extends TestCase
                 ['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['a', 'b']]],
                 ['validate' => ['in:a,b']],
             ],
+            'array_of_choices_with_titles' => [
+                [
+                    'type' => 'array',
+                    'items' => [
+                        'type' => 'string',
+                        'oneOf' => [
+                            ['const' => 'a', 'title' => 'Alpha'],
+                            ['const' => 'b', 'title' => 'Beta'],
+                        ],
+                    ],
+                ],
+                ['validate' => ['in:a,b']],
+            ],
             'array_of_items_without_choices' => [
                 ['type' => 'array', 'items' => ['type' => 'string']],
                 [],
@@ -358,7 +371,7 @@ final class FormRulesResolverTest extends TestCase
             ],
             'date_format' => [
                 ['type' => 'string', 'format' => 'date'],
-                ['sanitize' => ['trim'], 'cast' => 'string', 'validate' => ['date_format:Y-m-d']],
+                ['sanitize' => ['trim'], 'cast' => 'string', 'validate' => ['date']],
             ],
             'date_time_format' => [
                 ['type' => 'string', 'format' => 'date-time'],
@@ -795,6 +808,76 @@ final class FormRulesResolverTest extends TestCase
         $this->assertSame([], $rules->getSanitizeRules('sort_order'));
     }
 
+    public function testExplicitCastToAnotherTypeDropsTheValidatorsThatWereDerivedFromTheText(): void
+    {
+        // The text of the field has a length, a format and a pattern: the cast reads it,
+        // and what is left is a date that those validators cannot validate.
+        $form = $this->formWithRules(
+            ['expires_at' => ['type' => 'string', 'format' => 'date', 'minLength' => 10, 'maxLength' => 10, 'pattern' => '^[0-9-]+$']],
+            [['type' => 'Control', 'scope' => '#/properties/expires_at']],
+            ['expires_at' => ['cast' => 'date']]
+        );
+
+        $this->resolver->resolve($form);
+        $rules = $form->getRules();
+
+        $this->assertSame('date', $rules->getCastRule('expires_at'));
+        $this->assertSame([], $rules->getValidateRules('expires_at'));
+    }
+
+    public function testExplicitCastToAnotherTypeKeepsThatTheFieldIsRequired(): void
+    {
+        $form = $this->formWithRules(
+            ['expires_at' => ['type' => 'string', 'format' => 'date']],
+            [['type' => 'Control', 'scope' => '#/properties/expires_at']],
+            ['expires_at' => ['cast' => 'date']],
+            ['expires_at']
+        );
+
+        $this->resolver->resolve($form);
+
+        $this->assertSame(['required'], $form->getRules()->getValidateRules('expires_at'));
+    }
+
+    public function testExplicitValidatorsStayAfterACastToAnotherType(): void
+    {
+        $form = $this->formWithRules(
+            ['expires_at' => ['type' => 'string', 'format' => 'date']],
+            [['type' => 'Control', 'scope' => '#/properties/expires_at']],
+            ['expires_at' => ['cast' => 'date', 'validate' => ['after:today']]]
+        );
+
+        $this->resolver->resolve($form);
+
+        $this->assertSame(['after:today'], $form->getRules()->getValidateRules('expires_at'));
+    }
+
+    public function testExplicitCastToTheSameTypeKeepsTheDerivedValidators(): void
+    {
+        $form = $this->formWithRules(
+            ['code' => ['type' => 'string', 'minLength' => 3]],
+            [['type' => 'Control', 'scope' => '#/properties/code']],
+            ['code' => ['cast' => 'string']]
+        );
+
+        $this->resolver->resolve($form);
+
+        $this->assertSame(['min_length:3'], $form->getRules()->getValidateRules('code'));
+    }
+
+    public function testExplicitCastOfANumberKeepsTheValidatorsOfTheNumber(): void
+    {
+        $form = $this->formWithRules(
+            ['price' => ['type' => 'integer', 'minimum' => 1]],
+            [['type' => 'Control', 'scope' => '#/properties/price']],
+            ['price' => ['cast' => 'float']]
+        );
+
+        $this->resolver->resolve($form);
+
+        $this->assertNotSame([], $form->getRules()->getValidateRules('price'));
+    }
+
     public function testExplicitTransformAppendedAfterDerived(): void
     {
         // slug field: no derived transform, explicit adds lowercase+slug.
@@ -990,6 +1073,16 @@ final class FormRulesResolverTest extends TestCase
                 ['mimetype'],
                 ['file', 'mimetype:image/*', 'mimetype'],
             ],
+            'a mimetype without types does not stop the ones that follow it' => [
+                ['type' => 'file', 'accept' => '.pdf'],
+                ['mimetype', 'mimetype:image/png'],
+                ['file', 'mimetype:' . $pdf . ',image/png', 'mimetype'],
+            ],
+            'an explicit type that is the one of an empty file is not repeated' => [
+                ['type' => 'file', 'accept' => '.pdf', 'min_size' => 0],
+                ['mimetype:application/x-empty'],
+                ['file:min_size=0', 'mimetype:' . $pdf . ',application/x-empty'],
+            ],
             'a rule with a name that only starts as mimetype is another rule' => [
                 ['type' => 'file'],
                 ['mimetype_other:a'],
@@ -1025,6 +1118,14 @@ final class FormRulesResolverTest extends TestCase
             'accept with a wildcard of the whole type and subtype' => [['type' => 'file', 'accept' => '.pdf,*/*'], ['file']],
             'accept with an extension that is not known' => [['type' => 'file', 'accept' => '.pdf,.derafu'], ['file']],
             'accept with a word' => [['type' => 'file', 'accept' => 'pdf'], ['file']],
+            'accept with an empty element between two types' => [
+                ['type' => 'file', 'accept' => 'image/png,,image/gif'],
+                ['file', 'mimetype:image/png,image/gif'],
+            ],
+            'accept and a minimum size that is not text or an integer' => [
+                ['type' => 'file', 'accept' => '.pdf', 'min_size' => 0.0],
+                ['file', 'mimetype:' . $pdf],
+            ],
             'accept that is empty' => [['type' => 'file', 'accept' => ' , '], ['file']],
             'accept that is not text' => [['type' => 'file', 'accept' => ['.pdf']], ['file']],
             'accept and a minimum size of zero' => [

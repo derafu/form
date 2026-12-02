@@ -148,6 +148,15 @@ final class PropertyDefinitionTest extends TestCase
     }
 
     #[Test]
+    public function shouldHaveNoDefaultAndNoConstWhenItIsBuiltWithoutArguments(): void
+    {
+        $definition = new PropertyDefinition();
+
+        $this->assertFalse($definition->hasDefault);
+        $this->assertFalse($definition->hasConst);
+    }
+
+    #[Test]
     public function shouldTellNullFromAbsentInDefaultAndConst(): void
     {
         $definition = PropertyDefinition::fromArray(['default' => null, 'const' => null]);

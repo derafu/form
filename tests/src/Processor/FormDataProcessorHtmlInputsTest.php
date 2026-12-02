@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Derafu\Form\Tests\Processor;
 
+use DateTimeImmutable;
 use Derafu\DataProcessor\Processor;
 use Derafu\DataProcessor\Registrar\DefaultRuleRegistrar;
 use Derafu\DataProcessor\RuleParser;
@@ -278,5 +279,55 @@ final class FormDataProcessorHtmlInputsTest extends TestCase
 
         $this->assertSame([], $this->process($property, ['field' => 'a,b'])->getErrors());
         $this->assertArrayHasKey('field', $this->process($property, ['field' => 'a'])->getErrors());
+    }
+
+    /**
+     * Processes one field that is cast, with the rules of the form.
+     *
+     * @param array<string, mixed> $property
+     * @param array<string, mixed> $data
+     */
+    private function processCast(array $property, array $data, string $cast): ProcessResult
+    {
+        return $this->processor->process(Form::fromArray([
+            'options' => ['csrf_protection' => false],
+            'schema' => ['type' => 'object', 'properties' => ['field' => $property]],
+            'uischema' => ['type' => 'VerticalLayout', 'elements' => [['type' => 'Control', 'scope' => '#/properties/field']]],
+            'rules' => ['field' => ['cast' => $cast]],
+        ]), $data);
+    }
+
+    public function testADateThatIsCastIsReadAndNotValidatedAsTheTextItWas(): void
+    {
+        // A text field of a format and of a length, cast to a date: the cast is what reads it.
+        $result = $this->processCast(
+            ['type' => 'string', 'format' => 'date', 'minLength' => 10, 'maxLength' => 10],
+            ['field' => '2026-09-06'],
+            'date'
+        );
+
+        $this->assertSame([], $result->getErrors());
+        $date = $this->processedField($result);
+        $this->assertInstanceOf(DateTimeImmutable::class, $date);
+        $this->assertSame('2026-09-06', $date->format('Y-m-d'));
+    }
+
+    public function testADateThatIsCastKeepsTheErrorsOfTheCast(): void
+    {
+        foreach (['2026-02-30', 'tomorrow', '2026-9-6', '12/09/2026'] as $text) {
+            $result = $this->processCast(['type' => 'string', 'format' => 'date'], ['field' => $text], 'date');
+
+            $this->assertArrayHasKey('field', $result->getErrors(), $text);
+        }
+    }
+
+    public function testADatetimeThatIsCastAcceptsWhatABrowserAndADatabaseGive(): void
+    {
+        foreach (['2026-09-06T10:30', '2026-09-06 10:30', '2026-09-06 10:30:15', '2026-09-06T10:30:15.123'] as $text) {
+            $result = $this->processCast(['type' => 'string', 'format' => 'date-time'], ['field' => $text], 'datetime');
+
+            $this->assertSame([], $result->getErrors(), $text);
+            $this->assertInstanceOf(DateTimeImmutable::class, $this->processedField($result), $text);
+        }
     }
 }

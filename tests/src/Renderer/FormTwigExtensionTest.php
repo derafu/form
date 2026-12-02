@@ -13,53 +13,124 @@ declare(strict_types=1);
 namespace Derafu\TestsForm\Renderer;
 
 use Derafu\Form\Contract\FormFieldInterface;
-use Derafu\Form\Contract\FormInterface;
 use Derafu\Form\Contract\Renderer\FormRendererInterface;
-use Derafu\Form\Contract\UiSchema\UiSchemaElementInterface;
+use Derafu\Form\Data\FormData;
+use Derafu\Form\Form;
 use Derafu\Form\Renderer\FormTwigExtension;
+use Derafu\Form\Renderer\Widget\InputWidgetRenderer;
+use Derafu\TestsForm\Fixture\FormTestContainer;
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\Attributes\UsesTrait;
 use PHPUnit\Framework\TestCase;
 use Twig\Markup;
 
 /**
- * The functions of Twig give back what the renderer renders, marked as safe.
+ * The functions of Twig give back what the real renderer renders, marked as safe.
  */
 #[CoversClass(FormTwigExtension::class)]
+#[UsesClass(InputWidgetRenderer::class)]
+#[UsesClass(\Derafu\Form\Abstract\AbstractPropertySchema::class)]
+#[UsesClass(\Derafu\Form\Abstract\AbstractUiSchemaElement::class)]
+#[UsesClass(\Derafu\Form\Data\FormData::class)]
+#[UsesClass(\Derafu\Form\Factory\FormUiSchemaFactory::class)]
+#[UsesClass(\Derafu\Form\Factory\PropertySchemaFactory::class)]
+#[UsesClass(\Derafu\Form\Factory\UiSchemaElementFactory::class)]
+#[UsesClass(\Derafu\Form\Form::class)]
+#[UsesClass(\Derafu\Form\FormDefinition::class)]
+#[UsesClass(\Derafu\Form\FormField::class)]
+#[UsesClass(\Derafu\Form\Options\FormAttributes::class)]
+#[UsesClass(\Derafu\Form\Options\FormOptions::class)]
+#[UsesClass(\Derafu\Form\Renderer\ChainElementRendererProvider::class)]
+#[UsesClass(\Derafu\Form\Renderer\ChainWidgetRendererProvider::class)]
+#[UsesClass(\Derafu\Form\Renderer\ElementRendererProvider::class)]
+#[UsesClass(\Derafu\Form\Renderer\ElementRendererRegistry::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\ControlRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\VerticalLayoutRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\FormExtensionProvider::class)]
+#[UsesClass(\Derafu\Form\Renderer\FormRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\FormTemplatePathProvider::class)]
+#[UsesClass(\Derafu\Form\Renderer\Support\InputActionResolver::class)]
+#[UsesClass(\Derafu\Form\Renderer\Support\RequiredField::class)]
+#[UsesClass(\Derafu\Form\Renderer\WidgetRendererProvider::class)]
+#[UsesClass(\Derafu\Form\Renderer\WidgetRendererRegistry::class)]
+#[UsesClass(\Derafu\Form\Renderer\Widget\RadioWidgetRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Widget\SliderWidgetRenderer::class)]
+#[UsesClass(\Derafu\Form\Rules\FormRules::class)]
+#[UsesClass(\Derafu\Form\Schema\FormSchema::class)]
+#[UsesTrait(\Derafu\Form\Schema\ObjectSchemaTrait::class)]
+#[UsesClass(\Derafu\Form\Schema\PropertyDefinition::class)]
+#[UsesClass(\Derafu\Form\Schema\StringSchema::class)]
+#[UsesClass(\Derafu\Form\UiSchema\Control::class)]
+#[UsesClass(\Derafu\Form\UiSchema\UiSchemaElementDefinition::class)]
+#[UsesClass(\Derafu\Form\UiSchema\VerticalLayout::class)]
+#[UsesClass(\Derafu\Form\Widget\Widget::class)]
+#[UsesClass(\Derafu\Form\Widget\WidgetFactory::class)]
 final class FormTwigExtensionTest extends TestCase
 {
+    private Form $form;
+
+    private FormFieldInterface $field;
+
+    private FormRendererInterface $renderer;
+
+    protected function setUp(): void
+    {
+        $this->form = Form::fromArray([
+            'options' => ['csrf_protection' => false],
+            'schema' => [
+                'type' => 'object',
+                'properties' => ['name' => ['type' => 'string', 'title' => 'Your name', 'description' => 'As in your ID']],
+            ],
+            'uischema' => ['type' => 'VerticalLayout', 'elements' => [['type' => 'Control', 'scope' => '#/properties/name']]],
+        ])->withData(new FormData(['name' => 'Ana']), ['name' => ['Too short']], ['The form is wrong']);
+
+        $field = $this->form->getField('name');
+        $this->assertNotNull($field);
+        $this->field = $field;
+        $this->renderer = (new FormTestContainer())->getFormRenderer();
+    }
+
     /**
-     * Each function of the extension, the method of the renderer that it calls
-     * and the kind of the arguments that it takes.
+     * Each function of the extension, with what the renderer gives for the same
+     * arguments.
      *
-     * @return array<string, array{string, string, string}>
+     * @return array<string, array{string, string}>
      */
     public static function functionsProvider(): array
     {
         return [
-            'form' => ['form', 'renderForm', 'render'],
-            'form_body' => ['form_body', 'renderFormBody', 'renderBody'],
-            'form_start' => ['form_start', 'renderFormStart', 'renderStart'],
-            'form_end' => ['form_end', 'renderFormEnd', 'renderEnd'],
-            'form_label' => ['form_label', 'renderFormLabel', 'renderLabel'],
-            'form_errors' => ['form_errors', 'renderFormErrors', 'renderErrors'],
-            'form_widget' => ['form_widget', 'renderFormWidget', 'renderWidget'],
-            'form_help' => ['form_help', 'renderFormHelp', 'renderHelp'],
-            'form_row' => ['form_row', 'renderRow', 'renderRow'],
-            'form_rest' => ['form_rest', 'renderRest', 'renderRest'],
-            'form_enctype' => ['form_enctype', 'renderEnctype', 'renderEnctype'],
-            'form_element' => ['form_element', 'renderElement', 'renderElement'],
-            'form_csrf' => ['form_csrf', 'renderCsrf', 'renderCsrf'],
-            'form_captcha' => ['form_captcha', 'renderCaptcha', 'renderCaptcha'],
-            'form_global_errors' => ['form_global_errors', 'renderGlobalErrors', 'renderGlobalErrors'],
+            'renderForm' => ['renderForm', 'render'],
+            'renderFormBody' => ['renderFormBody', 'renderBody'],
+            'renderFormStart' => ['renderFormStart', 'renderStart'],
+            'renderFormEnd' => ['renderFormEnd', 'renderEnd'],
+            'renderFormLabel' => ['renderFormLabel', 'renderLabel'],
+            'renderFormErrors' => ['renderFormErrors', 'renderErrors'],
+            'renderFormWidget' => ['renderFormWidget', 'renderWidget'],
+            'renderFormHelp' => ['renderFormHelp', 'renderHelp'],
+            'renderRow' => ['renderRow', 'renderRow'],
+            'renderRest' => ['renderRest', 'renderRest'],
+            'renderEnctype' => ['renderEnctype', 'renderEnctype'],
+            'renderGlobalErrors' => ['renderGlobalErrors', 'renderGlobalErrors'],
         ];
+    }
+
+    /**
+     * The first argument of each function: the field, or the form.
+     */
+    private function subject(string $method): FormFieldInterface|Form
+    {
+        return match ($method) {
+            'renderFormLabel', 'renderFormErrors', 'renderFormWidget', 'renderFormHelp', 'renderRow' => $this->field,
+            default => $this->form,
+        };
     }
 
     #[Test]
     public function shouldRegisterEveryFunctionWithThePrefix(): void
     {
-        $extension = new FormTwigExtension($this->createStub(FormRendererInterface::class), 'UTF-8', 'x_');
+        $extension = new FormTwigExtension($this->renderer, 'UTF-8', 'x_');
 
         $names = array_map(fn ($function) => $function->getName(), $extension->getFunctions());
 
@@ -73,56 +144,58 @@ final class FormTwigExtensionTest extends TestCase
     }
 
     #[Test]
-    #[DataProvider('functionsProvider')]
-    public function shouldGiveBackWhatTheRendererRendersAsMarkup(string $function, string $method, string $rendererMethod): void
+    public function shouldGiveBackWhatTheRendererRendersAsMarkup(): void
     {
-        $renderer = $this->createStub(FormRendererInterface::class);
-        $renderer->method($rendererMethod)->willReturn('<b>html</b>');
-        $extension = new FormTwigExtension($renderer, 'ISO-8859-1');
+        $extension = new FormTwigExtension($this->renderer, 'ISO-8859-1');
 
-        $form = $this->createStub(FormInterface::class);
-        $field = $this->createStub(FormFieldInterface::class);
-        $element = $this->createStub(UiSchemaElementInterface::class);
-        $args = match ($method) {
-            'renderFormLabel', 'renderFormErrors', 'renderFormWidget', 'renderFormHelp', 'renderRow' => [$field],
-            'renderElement' => [$element, $form],
-            default => [$form],
-        };
+        foreach (self::functionsProvider() as $name => [$method, $rendererMethod]) {
+            $subject = $this->subject($method);
+            $expected = $this->renderer->$rendererMethod($subject);
+            $result = $extension->$method($subject);
 
-        $result = $extension->$method(...$args);
+            $this->assertInstanceOf(Markup::class, $result, $name);
+            $this->assertSame($expected, (string) $result, $name);
+            $this->assertSame('ISO-8859-1', $result->getCharset(), $name);
+        }
 
-        $this->assertInstanceOf(Markup::class, $result);
-        $this->assertSame('<b>html</b>', (string) $result);
-        $this->assertSame('ISO-8859-1', $result->getCharset());
-        $this->assertNotSame('', $function);
+        $this->assertStringContainsString('Too short', (string) $extension->renderFormErrors($this->field));
+        $this->assertStringContainsString('The form is wrong', (string) $extension->renderGlobalErrors($this->form));
     }
 
     #[Test]
     public function shouldGiveBackTheRenderedElementsAsTheyAre(): void
     {
-        $renderer = $this->createMock(FormRendererInterface::class);
-        $renderer->expects($this->once())->method('renderElements')->willReturn(['a', 'b']);
+        $elements = [$this->field->getControl()];
 
-        $result = (new FormTwigExtension($renderer))->renderElements(
-            [$this->createStub(UiSchemaElementInterface::class)],
-            $this->createStub(FormInterface::class)
-        );
+        $result = (new FormTwigExtension($this->renderer))->renderElements($elements, $this->form);
 
-        $this->assertSame(['a', 'b'], $result);
+        $this->assertSame($this->renderer->renderElements($elements, $this->form), $result);
+        $this->assertCount(1, $result);
+        $this->assertStringContainsString('name="name"', html_entity_decode($result[0]));
+    }
+
+    #[Test]
+    public function shouldGiveBackTheRenderedElementAsMarkup(): void
+    {
+        $element = $this->field->getControl();
+
+        $result = (new FormTwigExtension($this->renderer))->renderElement($element, $this->form);
+
+        $this->assertSame($this->renderer->renderElement($element, $this->form), (string) $result);
+        $this->assertStringContainsString('name="name"', html_entity_decode((string) $result));
     }
 
     #[Test]
     public function shouldPassTheLabelAndTheOptionsToTheRenderer(): void
     {
-        $field = $this->createStub(FormFieldInterface::class);
-        $renderer = $this->createMock(FormRendererInterface::class);
-        $renderer->expects($this->once())
-            ->method('renderLabel')
-            ->with($field, 'Name', ['class' => 'x'])
-            ->willReturn('<label>');
+        $options = ['label_attr' => ['class' => 'x']];
 
-        $result = (new FormTwigExtension($renderer))->renderFormLabel($field, 'Name', ['class' => 'x']);
+        $result = (new FormTwigExtension($this->renderer))->renderFormLabel($this->field, 'Another name', $options);
+        $plain = (new FormTwigExtension($this->renderer))->renderFormLabel($this->field);
 
-        $this->assertSame('<label>', (string) $result);
+        $this->assertSame($this->renderer->renderLabel($this->field, 'Another name', $options), (string) $result);
+        $this->assertStringContainsString('Another name', (string) $result);
+        $this->assertStringContainsString('Your name', (string) $plain);
+        $this->assertNotSame((string) $plain, (string) $result);
     }
 }

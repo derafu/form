@@ -102,17 +102,6 @@ final class SliderWidgetRenderer implements WidgetRendererInterface
             }
         }
 
-        // Add value if present, otherwise set to middle of range
-        if ($value !== null) {
-            $attrs['value'] = is_scalar($value) ? (string) $value : json_encode($value);
-        } else {
-            // Default to middle value if no value set
-            $min = (float)$attrs['min'];
-            $max = (float)$attrs['max'];
-            $defaultValue = round(($min + $max) / 2);
-            $attrs['value'] = (string)$defaultValue;
-        }
-
         // Control options
         $controlOptions = $control->getOptions();
 
@@ -131,6 +120,14 @@ final class SliderWidgetRenderer implements WidgetRendererInterface
         $max = $controlReader->get('max', ValueType::mixed());
         if (!empty($max)) {
             $attrs['max'] = (string) ValueType::toNumber()->parse($max);
+        }
+
+        // Add value if present, otherwise set to middle of the range that the
+        // slider has, with the limits of the control already applied.
+        if ($value !== null) {
+            $attrs['value'] = is_scalar($value) ? (string) $value : json_encode($value);
+        } else {
+            $attrs['value'] = (string) round(((float) $attrs['min'] + (float) $attrs['max']) / 2);
         }
 
         // Merge additional attributes from options

@@ -13,25 +13,72 @@ declare(strict_types=1);
 namespace Derafu\Form\Tests\Renderer\Support;
 
 use Derafu\Form\Contract\FormFieldInterface;
-use Derafu\Form\Contract\Schema\PropertySchemaInterface;
+use Derafu\Form\Form;
 use Derafu\Form\Renderer\Support\InputActionResolver;
+use Derafu\Form\Translation\FormTranslationResourceProvider;
+use Derafu\Translation\TranslatorFactory;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\UsesClass;
+use PHPUnit\Framework\Attributes\UsesTrait;
 use PHPUnit\Framework\TestCase;
-use Symfony\Contracts\Translation\TranslatorInterface;
+use Symfony\Component\Translation\Translator;
 
+/**
+ * The labels and the message of the actions are translated with the translator
+ * that the resolver is given, using the real translations of the package and the
+ * real field of a form.
+ */
 #[CoversClass(InputActionResolver::class)]
+#[UsesClass(FormTranslationResourceProvider::class)]
+#[UsesClass(\Derafu\Form\Abstract\AbstractPropertySchema::class)]
+#[UsesClass(\Derafu\Form\Abstract\AbstractUiSchemaElement::class)]
+#[UsesClass(\Derafu\Form\Factory\FormUiSchemaFactory::class)]
+#[UsesClass(\Derafu\Form\Factory\PropertySchemaFactory::class)]
+#[UsesClass(\Derafu\Form\Factory\UiSchemaElementFactory::class)]
+#[UsesClass(\Derafu\Form\Form::class)]
+#[UsesClass(\Derafu\Form\FormDefinition::class)]
+#[UsesClass(\Derafu\Form\FormField::class)]
+#[UsesClass(\Derafu\Form\Options\FormAttributes::class)]
+#[UsesClass(\Derafu\Form\Options\FormOptions::class)]
+#[UsesClass(\Derafu\Form\Rules\FormRules::class)]
+#[UsesClass(\Derafu\Form\Schema\FormSchema::class)]
+#[UsesTrait(\Derafu\Form\Schema\ObjectSchemaTrait::class)]
+#[UsesClass(\Derafu\Form\Schema\PropertyDefinition::class)]
+#[UsesClass(\Derafu\Form\Schema\StringSchema::class)]
+#[UsesClass(\Derafu\Form\UiSchema\Control::class)]
+#[UsesClass(\Derafu\Form\UiSchema\UiSchemaElementDefinition::class)]
+#[UsesClass(\Derafu\Form\UiSchema\VerticalLayout::class)]
+#[UsesClass(\Derafu\Form\Widget\Widget::class)]
+#[UsesClass(\Derafu\Form\Widget\WidgetFactory::class)]
 final class InputActionResolverTest extends TestCase
 {
+    /**
+     * A field of a form, with the title that it is given (or without one).
+     */
     private function fieldWithTitle(?string $title, string $name = 'email'): FormFieldInterface
     {
-        $property = $this->createStub(PropertySchemaInterface::class);
-        $property->method('getTitle')->willReturn($title);
-        $property->method('getName')->willReturn($name);
+        $property = ['type' => 'string'];
+        if ($title !== null) {
+            $property['title'] = $title;
+        }
 
-        $field = $this->createStub(FormFieldInterface::class);
-        $field->method('getProperty')->willReturn($property);
+        $form = Form::fromArray([
+            'schema' => ['type' => 'object', 'properties' => [$name => $property]],
+            'uischema' => ['type' => 'VerticalLayout', 'elements' => [['type' => 'Control', 'scope' => '#/properties/' . $name]]],
+        ]);
+        $field = $form->getField($name);
+        $this->assertNotNull($field);
 
         return $field;
+    }
+
+    /**
+     * The real translator, with the translations of the package. Its own
+     * locale is English, so a resolver that translates to Spanish has to say it.
+     */
+    private function translator(): Translator
+    {
+        return TranslatorFactory::create('en', [], [new FormTranslationResourceProvider()]);
     }
 
     public function testWithoutTranslatorUsesEnglishLabels(): void
@@ -54,22 +101,7 @@ final class InputActionResolverTest extends TestCase
 
     public function testTranslatesBuiltInLabelsWhenTranslatorIsProvided(): void
     {
-        $translator = $this->createStub(TranslatorInterface::class);
-        $translator->method('trans')->willReturnCallback(
-            function (string $id, array $parameters, ?string $domain, ?string $locale): string {
-                $this->assertSame('form+intl-icu', $domain);
-                $this->assertSame('es', $locale);
-
-                return match ($id) {
-                    'Toggle password visibility' => 'Mostrar u ocultar la contraseña',
-                    'Generate a random password' => 'Generar una contraseña aleatoria',
-                    'Copy value' => 'Copiar valor',
-                    default => $id,
-                };
-            }
-        );
-
-        $resolver = new InputActionResolver($translator, 'es');
+        $resolver = new InputActionResolver($this->translator(), 'es');
 
         $actions = $resolver->resolve(
             ['toggle-password', 'generate-password', 'copy'],
@@ -81,67 +113,66 @@ final class InputActionResolverTest extends TestCase
         $this->assertSame('Copiar valor', $actions[2]['label']);
     }
 
+    public function testWithoutALocaleTranslatesToTheOneOfTheTranslator(): void
+    {
+        $translator = $this->translator();
+        $resolver = new InputActionResolver($translator);
+        $field = $this->fieldWithTitle('Password');
+
+        $this->assertSame('Toggle password visibility', $resolver->resolve(['toggle-password'], $field)[0]['label']);
+
+        $translator->setLocale('es');
+
+        $this->assertSame('Mostrar u ocultar la contraseña', $resolver->resolve(['toggle-password'], $field)[0]['label']);
+    }
+
     public function testTranslatesTheDefaultCopyMessageWithTheFieldTitleAsAnIcuParameter(): void
     {
-        $translator = $this->createStub(TranslatorInterface::class);
-        $translator->method('trans')->willReturnCallback(
-            function (string $id, array $parameters): string {
-                if ($id === 'Value from field "{title}" copied.') {
-                    $this->assertIsString($parameters['title']);
-                    return sprintf('Valor del campo "%s" copiado.', $parameters['title']);
-                }
-
-                return $id;
-            }
-        );
-
-        $resolver = new InputActionResolver($translator, 'es');
+        $resolver = new InputActionResolver($this->translator(), 'es');
 
         $actions = $resolver->resolve(['copy'], $this->fieldWithTitle('Correo'));
 
         $this->assertStringContainsString('Valor del campo \"Correo\" copiado.', $actions[0]['onclick']);
     }
 
+    public function testTheCopyMessageUsesTheNameOfTheFieldWhenItHasNoTitle(): void
+    {
+        $resolver = new InputActionResolver($this->translator(), 'es');
+
+        $actions = $resolver->resolve(['copy'], $this->fieldWithTitle(null, 'email'));
+
+        $this->assertStringContainsString('Valor del campo \"email\" copiado.', $actions[0]['onclick']);
+    }
+
     public function testExplicitLabelOverrideIsNeverTranslated(): void
     {
-        // Use "toggle-password" (not "copy") so the only thing this
-        // resolver could possibly translate is the label itself.
-        $translator = $this->createMock(TranslatorInterface::class);
-        $translator->expects($this->never())->method('trans');
-
-        $resolver = new InputActionResolver($translator, 'es');
+        // The label is the id of a translation that exists: the one that the
+        // translator would change if the resolver gave it to it.
+        $resolver = new InputActionResolver($this->translator(), 'es');
 
         $actions = $resolver->resolve(
-            [['type' => 'toggle-password', 'label' => 'Custom label']],
+            [['type' => 'toggle-password', 'label' => 'Copy value']],
             $this->fieldWithTitle('Password')
         );
 
-        $this->assertSame('Custom label', $actions[0]['label']);
+        $this->assertSame('Copy value', $actions[0]['label']);
     }
 
     public function testExplicitMessageOverrideIsNeverTranslated(): void
     {
-        // The "copy" label itself is still translated (it wasn't
-        // overridden); only the message override must be left untouched.
-        $translatedIds = [];
-        $translator = $this->createStub(TranslatorInterface::class);
-        $translator->method('trans')->willReturnCallback(
-            function (string $id) use (&$translatedIds): string {
-                $translatedIds[] = $id;
-
-                return $id;
-            }
-        );
-
-        $resolver = new InputActionResolver($translator, 'es');
+        // The message is the id of a translation that exists: it must be in the
+        // handler as it was written. The label of "copy" is still translated: it
+        // was not overridden.
+        $resolver = new InputActionResolver($this->translator(), 'es');
 
         $actions = $resolver->resolve(
-            [['type' => 'copy', 'message' => 'Custom message']],
+            [['type' => 'copy', 'message' => 'Value from field "{title}" copied.']],
             $this->fieldWithTitle('Email')
         );
 
-        $this->assertNotContains('Custom message', $translatedIds);
-        $this->assertStringContainsString('Custom message', $actions[0]['onclick']);
+        $this->assertStringContainsString('Value from field \"{title}\" copied.', $actions[0]['onclick']);
+        $this->assertStringNotContainsString('Valor del campo', $actions[0]['onclick']);
+        $this->assertSame('Copiar valor', $actions[0]['label']);
     }
 
     public function testAcceptsASingleActionAsAStringOrAsAnObject(): void

@@ -205,10 +205,21 @@ final class FormRulesResolver implements FormRulesResolverInterface
         // explicit sanitizers from the 'rules' section are added back below.
         $cast = $rules->cast;
         $sanitize = $rules->sanitize;
+        $validate = $rules->validate;
         if ($additionalRules->cast !== null) {
             $cast = $additionalRules->cast;
             if ($rules->cast !== $cast) {
                 $sanitize = [];
+
+                // The validators that were derived from a text (its length, its
+                // format, its pattern, its choices) are for that text: the cast
+                // reads it, refuses it if it is not what it reads, and gives
+                // another type that they cannot validate. That the field is
+                // required is not one of them: it is added to the rules of the
+                // field afterwards.
+                if ($rules->cast === 'string') {
+                    $validate = [];
+                }
             }
         }
 
@@ -217,7 +228,7 @@ final class FormRulesResolver implements FormRulesResolverInterface
             cast: $cast,
             transform: array_merge($rules->transform, $additionalRules->transform),
             sanitize: array_merge($sanitize, $additionalRules->sanitize),
-            validate: array_merge($rules->validate, $additionalRules->validate),
+            validate: array_merge($validate, $additionalRules->validate),
         );
     }
 
@@ -241,7 +252,6 @@ final class FormRulesResolver implements FormRulesResolverInterface
     private function mapTypeToCastRule(string $type): string
     {
         return match ($type) {
-            'string' => 'string',
             'integer' => 'integer',
             'number' => 'float',
             'boolean' => 'boolean',
@@ -255,14 +265,10 @@ final class FormRulesResolver implements FormRulesResolverInterface
      */
     private function derivesSanitizeRules(PropertySchemaInterface $property): array
     {
-        $rules = [];
-
         // A password is not trimmed: its spaces at the ends are part of it.
-        if ($property instanceof StringSchemaInterface && $property->getFormat() !== 'password') {
-            $rules[] = 'trim';
-        }
-
-        return $rules;
+        return $property instanceof StringSchemaInterface && $property->getFormat() !== 'password'
+            ? ['trim']
+            : [];
     }
 
     /**
@@ -271,13 +277,9 @@ final class FormRulesResolver implements FormRulesResolverInterface
      */
     private function derivesTransformRules(PropertySchemaInterface $property): array
     {
-        $rules = [];
-
-        if ($property instanceof StringSchemaInterface && $property->getFormat() === 'email') {
-            $rules[] = 'lowercase';
-        }
-
-        return $rules;
+        return $property instanceof StringSchemaInterface && $property->getFormat() === 'email'
+            ? ['lowercase']
+            : [];
     }
 
     /**
@@ -526,15 +528,7 @@ final class FormRulesResolver implements FormRulesResolverInterface
      */
     private function derivesControlTransformRules(ControlInterface $control): array
     {
-        $rules = [];
-
-        switch ($control->getControlType()) {
-            case 'editor':
-                $rules[] = 'strip_tags';
-                break;
-        }
-
-        return $rules;
+        return $control->getControlType() === 'editor' ? ['strip_tags'] : [];
     }
 
     /**
@@ -684,7 +678,7 @@ final class FormRulesResolver implements FormRulesResolverInterface
             'email' => 'email',
             'uri' => 'url',
             'url' => 'url',
-            'date' => 'date_format:Y-m-d',
+            'date' => 'date',
             'date-time' => 'datetime_local',
             'time' => 'time',
             'color' => 'color',

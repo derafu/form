@@ -145,4 +145,29 @@ final class FormAttributesTest extends TestCase
         $this->assertSame($options->toArray(), $options->jsonSerialize());
         $this->assertJsonStringEqualsJsonString((string) json_encode($options->toArray()), $options->toJson());
     }
+
+    #[Test]
+    public function shouldNormalizeTheMethodAndTheTargetThatAreGivenToTheConstructor(): void
+    {
+        $attributes = new FormAttributes(method: 'PUT', target: '_BLANK');
+
+        $this->assertSame('put', $attributes->getMethod());
+        $this->assertNull($attributes->getEnctype());
+        $this->assertSame('_blank', $attributes->getTarget());
+        $this->assertSame('noopener noreferrer', $attributes->getRel());
+
+        $this->assertSame('_self', (new FormAttributes(target: 'bogus'))->getTarget());
+    }
+
+    #[Test]
+    public function shouldKeepTheEnctypeOnlyWhenTheMethodIsPost(): void
+    {
+        $post = new FormAttributes(enctype: 'multipart/form-data');
+        $post->setMethod('POST');
+        $this->assertSame('multipart/form-data', $post->getEnctype());
+
+        $get = new FormAttributes(enctype: 'multipart/form-data');
+        $get->setMethod('GET');
+        $this->assertNull($get->getEnctype());
+    }
 }

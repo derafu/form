@@ -22,8 +22,9 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\YamlFileLoader;
 
 /**
- * Test infrastructure: loads the real service graph and supplies test doubles
- * only at the application's CSRF and captcha integration boundaries.
+ * Test infrastructure: loads the real service graph and, when it is given them,
+ * the in-memory implementations of the CSRF and captcha integrations of the
+ * application.
  */
 final class FormTestContainer extends ContainerBuilder
 {

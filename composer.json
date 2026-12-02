@@ -33,6 +33,7 @@
         "derafu/renderer": "dev-main",
         "derafu/translation": "dev-main",
         "derafu/data-processor": "dev-main",
+        "derafu/date": "dev-main",
         "derafu/file": "dev-main"
     },
     "require-dev": {
@@ -45,7 +46,8 @@
         "symfony/yaml": "^8.1",
         "nikic/php-parser": "^5.9",
         "symfony/dependency-injection": "^8.1",
-        "symfony/config": "^8.1"
+        "symfony/config": "^8.1",
+        "infection/infection": "^0.35.10"
     },
     "suggest": {
         "symfony/yaml": "Required to use Derafu\\Form\\Loader\\YamlFormLoader for loading form definitions from .form.yaml files, and by Derafu\\Form\\Lint\\FormTranslationAudit to read YAML definitions.",
@@ -54,6 +56,7 @@
     "scripts": {
         "docs": "php tools/phpdocumentor run --config=phpdoc.xml",
         "tests": "XDEBUG_MODE=coverage vendor/bin/phpunit --configuration=phpunit.xml",
+        "infection": "XDEBUG_MODE=coverage vendor/bin/infection --threads=max --no-progress --with-uncovered",
         "phpcs-fix": "vendor/bin/php-cs-fixer fix -v --config=php-cs-fixer.php",
         "phpcs": "vendor/bin/php-cs-fixer fix -v --dry-run --diff --config=php-cs-fixer.php",
         "phpstan": "vendor/bin/phpstan analyse --configuration=phpstan.neon --memory-limit=1G",
@@ -61,5 +64,10 @@
         "build": "npm run build"
     },
     "minimum-stability": "dev",
-    "prefer-stable": true
+    "prefer-stable": true,
+    "config": {
+        "allow-plugins": {
+            "infection/extension-installer": true
+        }
+    }
 }

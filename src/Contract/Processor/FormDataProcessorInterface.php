@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Derafu\Form\Contract\Processor;
 
+use Derafu\DataProcessor\Contract\ContextAwareInterface;
 use Derafu\Form\Contract\FormInterface;
 
 /**
@@ -19,8 +20,11 @@ use Derafu\Form\Contract\FormInterface;
  *
  * This interface defines the contract for services that process form data
  * using schema definitions and data processor rules.
+ *
+ * Working in another context (`withContext()`) reads the dates of the fields
+ * in the time zone of who sent them instead of the one of the application.
  */
-interface FormDataProcessorInterface
+interface FormDataProcessorInterface extends ContextAwareInterface
 {
     /**
      * Process form data using form definition.

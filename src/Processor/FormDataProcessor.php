@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Derafu\Form\Processor;
 
 use Derafu\DataProcessor\Contract\ProcessorInterface;
+use Derafu\DataProcessor\ValueObject\ProcessorContext;
 use Derafu\Form\Contract\Captcha\CaptchaProviderInterface;
 use Derafu\Form\Contract\Csrf\CsrfTokenManagerInterface;
 use Derafu\Form\Contract\FormFieldInterface;
@@ -71,6 +72,14 @@ final class FormDataProcessor implements FormDataProcessorInterface
         private readonly ?CsrfTokenManagerInterface $csrfTokenManager = null,
         private readonly ?CaptchaProviderInterface $captchaProvider = null,
     ) {
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public function withContext(ProcessorContext $context): static
+    {
+        return clone($this, ['processor' => $this->processor->withContext($context)]);
     }
 
     /**

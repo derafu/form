@@ -18,6 +18,7 @@ use Derafu\DataProcessor\Registrar\DefaultRuleRegistrar;
 use Derafu\DataProcessor\RuleParser;
 use Derafu\DataProcessor\RuleRegistry;
 use Derafu\DataProcessor\RuleResolver;
+use Derafu\Date\ValueObject\Day;
 use Derafu\Form\Abstract\AbstractPropertySchema;
 use Derafu\Form\Abstract\AbstractUiSchemaElement;
 use Derafu\Form\Factory\FormUiSchemaFactory;
@@ -308,8 +309,8 @@ final class FormDataProcessorHtmlInputsTest extends TestCase
 
         $this->assertSame([], $result->getErrors());
         $date = $this->processedField($result);
-        $this->assertInstanceOf(DateTimeImmutable::class, $date);
-        $this->assertSame('2026-09-06', $date->format('Y-m-d'));
+        $this->assertInstanceOf(Day::class, $date);
+        $this->assertSame('2026-09-06', $date->toString());
     }
 
     public function testADateThatIsCastKeepsTheErrorsOfTheCast(): void

@@ -12,11 +12,13 @@ declare(strict_types=1);
 
 namespace Derafu\Form\Renderer\Widget;
 
-use DateTimeInterface;
 use Derafu\Array\ArrayReader;
 use Derafu\Date\Exception\InvalidDateException;
 use Derafu\Date\Service\Notation\HtmlDateNotation;
 use Derafu\Date\Service\Notation\HtmlDateTimeLocalNotation;
+use Derafu\Date\Service\Notation\HtmlMonthNotation;
+use Derafu\Date\Service\Notation\HtmlTimeNotation;
+use Derafu\Date\Service\Notation\HtmlWeekNotation;
 use Derafu\File\ByteSize;
 use Derafu\Form\Contract\FormFieldInterface;
 use Derafu\Form\Contract\Renderer\FormRendererInterface;
@@ -126,9 +128,10 @@ final class InputWidgetRenderer implements WidgetRendererInterface
                 if (filter_var($value, FILTER_VALIDATE_BOOLEAN)) {
                     $attrs['checked'] = 'checked';
                 }
-            } elseif ($value instanceof DateTimeInterface && ($type === 'datetime-local' || $type === 'date')) {
-                // A date that was read (a cast): it is written as the field has it,
-                // the day and the time that it shows in its own zone.
+            } elseif (is_object($value) && in_array($type, self::DATE_TYPES, true)) {
+                // A value of the calendar or a date that was read (a cast, an entity):
+                // it is written as the field has it, a date with the day and the time
+                // that it shows in its own zone.
                 $text = $this->dateValue($type, $value);
                 if ($text !== null) {
                     $attrs['value'] = $text;
@@ -235,18 +238,27 @@ final class InputWidgetRenderer implements WidgetRendererInterface
     }
 
     /**
-     * Writes a date as the value of a field `date` or `datetime-local`.
+     * Writes a value as the value of a field of a date or a time, with the
+     * notation of the field: a `Day` or a date in `date`, a `DayTime` or a date
+     * in `datetime-local`, a `Month` in `month`, a `Week` in `week` and a `Time`
+     * or a date in `time` (see the HTML notations of `derafu/date`).
      *
-     * @return string|null The text, or `null` if the field cannot show the date
-     * (the year before 1, or a fraction of the second that the field does not
-     * have): the field shows empty.
+     * @return string|null The text, or `null` if the field cannot show the value
+     * (a value of another type, a year out of 1 to 9999, or a fraction of the
+     * second that the field does not have): the field shows empty.
      */
-    private function dateValue(string $type, DateTimeInterface $date): ?string
+    private function dateValue(string $type, object $value): ?string
     {
-        $notation = $type === 'date' ? new HtmlDateNotation() : new HtmlDateTimeLocalNotation();
+        $notation = match ($type) {
+            'date' => new HtmlDateNotation(),
+            'datetime-local' => new HtmlDateTimeLocalNotation(),
+            'month' => new HtmlMonthNotation(),
+            'week' => new HtmlWeekNotation(),
+            default => new HtmlTimeNotation(),
+        };
 
         try {
-            return $notation->format($date);
+            return $notation->format($value);
         } catch (InvalidDateException) {
             return null;
         }

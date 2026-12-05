@@ -80,10 +80,10 @@ final class CollectionWidgetRenderer implements WidgetRendererInterface
         }
 
         $fieldName = $field->getName();
-        $isSimple = $this->isSimpleDetail($detailUiSchema);
+        $controls = $this->simpleDetailControls($detailUiSchema);
 
-        if ($isSimple) {
-            $headers = $this->extractHeaders($itemsSchema, $detailUiSchema);
+        if ($controls !== null) {
+            $headers = $this->extractHeaders($itemsSchema, $controls);
             $renderedRows = [];
             foreach ($rows as $i => $rowData) {
                 $renderedRows[] = $this->renderSimpleRow(
@@ -135,7 +135,7 @@ final class CollectionWidgetRenderer implements WidgetRendererInterface
             'field_name' => $fieldName,
             'rows' => $renderedRows,
             'template_row' => $templateRow,
-            'is_simple' => $isSimple,
+            'is_simple' => $controls !== null,
             'headers' => $headers,
             'options' => $options,
         ]);
@@ -241,33 +241,36 @@ final class CollectionWidgetRenderer implements WidgetRendererInterface
     }
 
     /**
-     * Returns true if all detail elements are direct Controls (no nested layouts).
+     * Gives the controls of the detail when all its elements are direct
+     * controls (no nested layouts), or `null` when one of them is not.
+     *
+     * @return list<ControlInterface>|null
      */
-    private function isSimpleDetail(FormUiSchemaInterface $detailUiSchema): bool
+    private function simpleDetailControls(FormUiSchemaInterface $detailUiSchema): ?array
     {
+        $controls = [];
         foreach ($detailUiSchema->getElements() as $element) {
             if (!$element instanceof ControlInterface) {
-                return false;
+                return null;
             }
+            $controls[] = $element;
         }
 
-        return true;
+        return $controls;
     }
 
     /**
      * Extracts header labels from items schema in detail element order.
      *
+     * @param list<ControlInterface> $controls The controls of the detail.
      * @return list<string>
      */
     private function extractHeaders(
         ?PropertySchemaInterface $itemsSchema,
-        FormUiSchemaInterface $detailUiSchema
+        array $controls
     ): array {
         $headers = [];
-        foreach ($detailUiSchema->getElements() as $element) {
-            if (!$element instanceof ControlInterface) {
-                continue;
-            }
+        foreach ($controls as $element) {
             $propName = $element->getPropertyName();
             $title = null;
             if ($itemsSchema instanceof ObjectSchemaInterface) {

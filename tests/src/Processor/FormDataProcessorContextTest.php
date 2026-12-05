@@ -22,6 +22,7 @@ use Derafu\DataProcessor\RuleResolver;
 use Derafu\DataProcessor\ValueObject\ProcessorContext;
 use Derafu\Date\Service\DateContext;
 use Derafu\Date\Service\FixedClock;
+use Derafu\Date\ValueObject\Day;
 use Derafu\Form\Contract\Processor\FormDataProcessorInterface;
 use Derafu\Form\Form;
 use Derafu\Form\Processor\FormDataProcessor;
@@ -138,9 +139,9 @@ final class FormDataProcessorContextTest extends TestCase
         $data = $result->getProcessedData();
         $this->assertIsArray($data);
         $value = $data['expires_at'] ?? null;
-        $this->assertInstanceOf(DateTimeImmutable::class, $value);
+        $this->assertInstanceOf(Day::class, $value);
 
-        return $value->format('c');
+        return $value->toString();
     }
 
     /**
@@ -149,13 +150,13 @@ final class FormDataProcessorContextTest extends TestCase
     public static function provideDatesOfUsers(): array
     {
         return [
-            'today in Santiago' => ['America/Santiago', '2026-12-02', '2026-12-02T00:00:00-03:00'],
-            'tomorrow in Santiago' => ['America/Santiago', '2026-12-03', '2026-12-03T00:00:00-03:00'],
+            'today in Santiago' => ['America/Santiago', '2026-12-02', '2026-12-02'],
+            'tomorrow in Santiago' => ['America/Santiago', '2026-12-03', '2026-12-03'],
             'yesterday in Santiago' => ['America/Santiago', '2026-12-01', null],
             'December 2 is yesterday in UTC' => ['UTC', '2026-12-02', null],
-            'today in UTC' => ['UTC', '2026-12-03', '2026-12-03T00:00:00+00:00'],
+            'today in UTC' => ['UTC', '2026-12-03', '2026-12-03'],
             'December 2 is yesterday in Tokyo' => ['Asia/Tokyo', '2026-12-02', null],
-            'today in Tokyo' => ['Asia/Tokyo', '2026-12-03', '2026-12-03T00:00:00+09:00'],
+            'today in Tokyo' => ['Asia/Tokyo', '2026-12-03', '2026-12-03'],
         ];
     }
 
@@ -189,7 +190,8 @@ final class FormDataProcessorContextTest extends TestCase
         $user = $application->withContext(new ProcessorContext($this->dates('Asia/Tokyo')));
 
         $this->assertNotSame($application, $user);
-        $this->assertSame('2026-12-02T00:00:00-10:00', $this->expiresAt($application, '2026-12-02'));
+        // In Honolulu, the zone of the application, December 2 is still today.
+        $this->assertSame('2026-12-02', $this->expiresAt($application, '2026-12-02'));
         $this->assertNull($this->expiresAt($user, '2026-12-02'));
     }
 
@@ -197,7 +199,7 @@ final class FormDataProcessorContextTest extends TestCase
     {
         $processor = $this->application()->withContext(new ProcessorContext());
 
-        $this->assertSame('2026-12-02T00:00:00-10:00', $this->expiresAt($processor, '2026-12-02'));
+        $this->assertSame('2026-12-02', $this->expiresAt($processor, '2026-12-02'));
         $this->assertNull($this->expiresAt($processor, '2026-12-01'));
     }
 }

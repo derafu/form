@@ -14,6 +14,11 @@ namespace Derafu\TestsForm\Renderer;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use Derafu\Date\ValueObject\Day;
+use Derafu\Date\ValueObject\DayTime;
+use Derafu\Date\ValueObject\Month;
+use Derafu\Date\ValueObject\Time;
+use Derafu\Date\ValueObject\Week;
 use Derafu\Form\Data\FormData;
 use Derafu\Form\Form;
 use Derafu\Form\Renderer\Widget\InputWidgetRenderer;
@@ -116,10 +121,22 @@ final class DateValueRenderingTest extends TestCase
             'a text that is not a date' => [$datetime, 'tomorrow', 'tomorrow'],
             'a text of 10000 characters' => [$datetime, str_repeat('a', 10000), str_repeat('a', 10000)],
             'a day read, in its own zone' => [$date, new DateTimeImmutable('2026-09-06 01:00', $tokyo), '2026-09-06'],
-            'a day read of a year of five digits' => [$date, (new DateTimeImmutable('2026-09-06', $tokyo))->setDate(12026, 9, 6), '12026-09-06'],
+            'a day read of a year of five digits' => [$date, (new DateTimeImmutable('2026-09-06', $tokyo))->setDate(12026, 9, 6), null],
             'a day read before the year 1' => [$date, (new DateTimeImmutable('2026-09-06', $tokyo))->setDate(-5, 1, 1), null],
             'a day as a text' => [$date, '2026-09-06', '2026-09-06'],
             'a day as an array' => [$date, ['2026-09-06'], null],
+            'a Day' => [$date, Day::of(2026, 9, 6), '2026-09-06'],
+            'a Day in a field of a date and a time' => [$datetime, Day::of(2026, 9, 6), null],
+            'a DayTime' => [$datetime, DayTime::fromString('2026-09-06T10:30'), '2026-09-06T10:30'],
+            'a DayTime of a time that a zone skips' => [$datetime, DayTime::fromString('2026-09-06T00:30'), '2026-09-06T00:30'],
+            'a DayTime in a field of a date' => [$date, DayTime::fromString('2026-09-06T10:30'), null],
+            'a Month' => [['type' => 'string', 'format' => 'month'], Month::of(2026, 9), '2026-09'],
+            'a Week' => [['type' => 'string', 'format' => 'week'], Week::of(2026, 36), '2026-W36'],
+            'a Time' => [['type' => 'string', 'format' => 'time'], Time::of(10, 30), '10:30'],
+            'a Time with seconds' => [['type' => 'string', 'format' => 'time'], Time::of(10, 30, 15), '10:30:15'],
+            'a date read in a field of a time' => [['type' => 'string', 'format' => 'time'], new DateTimeImmutable('2026-09-06 10:30', $tokyo), '10:30'],
+            'a Day in a field of a time' => [['type' => 'string', 'format' => 'time'], Day::of(2026, 9, 6), null],
+            'a Month in a field of a week' => [['type' => 'string', 'format' => 'week'], Month::of(2026, 9), null],
         ];
     }
 

@@ -127,22 +127,16 @@ final class WidgetFactory implements WidgetFactoryInterface
                 return 'checkboxes';
             }
             return 'collection';
-        } elseif ($property instanceof ArraySchemaInterface) {
-            return 'collection';
         } elseif ($type === 'object') {
             return 'compound';
         }
 
         // Check if the control has a specific format defined in options.
         if (isset($options['format'])) {
+            // A boolean property already gives a single checkbox: the format asks for
+            // multiple checkboxes.
             if ($options['format'] === 'checkbox') {
-                // For boolean fields, use single checkbox
-                // For array fields with enum, use multiple checkboxes
-                if ($property->getType() === 'boolean') {
-                    return 'checkbox';
-                } else {
-                    return 'checkboxes';
-                }
+                return 'checkboxes';
             }
         }
 

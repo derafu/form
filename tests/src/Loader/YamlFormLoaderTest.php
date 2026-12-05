@@ -26,6 +26,7 @@ use Derafu\Form\UiSchema\UiSchemaElementDefinition;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException;
 use Derafu\Value\Exception\TypeMismatchException;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\Attributes\UsesTrait;
@@ -165,5 +166,32 @@ final class YamlFormLoaderTest extends TestCase
             unlink($directory . '/scalar.form.yaml');
             rmdir($directory);
         }
+    }
+
+    /**
+     * An application without symfony/yaml: the classes of that package are not
+     * found by the autoloaders of this process, as when the package is not
+     * installed.
+     */
+    #[RunInSeparateProcess]
+    public function testRefusesToBeCreatedWithoutSymfonyYaml(): void
+    {
+        $loaders = spl_autoload_functions();
+        foreach ($loaders as $loader) {
+            spl_autoload_unregister($loader);
+        }
+        spl_autoload_register(static function (string $class) use ($loaders): void {
+            if (str_starts_with($class, 'Symfony\\Component\\Yaml\\')) {
+                return;
+            }
+            foreach ($loaders as $loader) {
+                $loader($class);
+            }
+        });
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('YamlFormLoader requires "symfony/yaml". Run: composer require symfony/yaml');
+
+        new YamlFormLoader($this->makeFactory());
     }
 }

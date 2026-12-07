@@ -213,18 +213,18 @@ final class FormRulesResolverTest extends TestCase
     public static function arrayTypeProvider(): array
     {
         return [
-            'array_type' => [['type' => 'array'], []],
+            'array_type' => [['type' => 'array'], ['transform' => ['indexed_to_list']]],
             'array_with_size_constraints' => [
                 ['type' => 'array', 'minItems' => 1, 'maxItems' => 10],
-                ['validate' => ['min_items:1', 'max_items:10']],
+                ['transform' => ['indexed_to_list'], 'validate' => ['min_items:1', 'max_items:10']],
             ],
             'array_with_unique_items' => [
                 ['type' => 'array', 'uniqueItems' => true],
-                ['validate' => ['unique']],
+                ['transform' => ['indexed_to_list'], 'validate' => ['unique']],
             ],
             'array_of_choices' => [
                 ['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['a', 'b']]],
-                ['validate' => ['in:a,b']],
+                ['transform' => ['indexed_to_list']],
             ],
             'array_of_choices_with_titles' => [
                 [
@@ -237,71 +237,71 @@ final class FormRulesResolverTest extends TestCase
                         ],
                     ],
                 ],
-                ['validate' => ['in:a,b']],
+                ['transform' => ['indexed_to_list']],
             ],
             'array_of_items_without_choices' => [
                 ['type' => 'array', 'items' => ['type' => 'string']],
-                [],
+                ['transform' => ['indexed_to_list']],
             ],
             'array_contains_const' => [
                 ['type' => 'array', 'contains' => ['const' => 'terms']],
-                ['validate' => ['contains:terms']],
+                ['transform' => ['indexed_to_list'], 'validate' => ['contains:terms']],
             ],
             'array_contains_enum' => [
                 ['type' => 'array', 'contains' => ['enum' => ['a', 'b']]],
-                ['validate' => ['contains:a,b']],
+                ['transform' => ['indexed_to_list'], 'validate' => ['contains:a,b']],
             ],
             'array_contains_escapes_commas' => [
                 ['type' => 'array', 'contains' => ['const' => 'a,b']],
-                ['validate' => ['contains:a\\,b']],
+                ['transform' => ['indexed_to_list'], 'validate' => ['contains:a\\,b']],
             ],
             'array_contains_number' => [
                 ['type' => 'array', 'contains' => ['const' => 2]],
-                ['validate' => ['contains:2']],
+                ['transform' => ['indexed_to_list'], 'validate' => ['contains:2']],
             ],
             'array_min_contains' => [
                 ['type' => 'array', 'contains' => ['const' => 'a'], 'minContains' => 2],
-                ['validate' => ['min_contains:2,a']],
+                ['transform' => ['indexed_to_list'], 'validate' => ['min_contains:2,a']],
             ],
             'array_min_contains_zero' => [
                 ['type' => 'array', 'contains' => ['const' => 'a'], 'minContains' => 0],
-                [],
+                ['transform' => ['indexed_to_list']],
             ],
             'array_max_contains' => [
                 ['type' => 'array', 'contains' => ['const' => 'a'], 'maxContains' => 3],
-                ['validate' => ['contains:a', 'max_contains:3,a']],
+                ['transform' => ['indexed_to_list'], 'validate' => ['contains:a', 'max_contains:3,a']],
             ],
             'array_min_contains_zero_and_max_contains' => [
                 ['type' => 'array', 'contains' => ['const' => 'a'], 'minContains' => 0, 'maxContains' => 1],
-                ['validate' => ['max_contains:1,a']],
+                ['transform' => ['indexed_to_list'], 'validate' => ['max_contains:1,a']],
             ],
             'array_min_and_max_contains' => [
                 ['type' => 'array', 'contains' => ['enum' => ['a', 'b']], 'minContains' => 1, 'maxContains' => 2],
-                ['validate' => ['min_contains:1,a,b', 'max_contains:2,a,b']],
+                ['transform' => ['indexed_to_list'], 'validate' => ['min_contains:1,a,b', 'max_contains:2,a,b']],
             ],
             'array_contains_without_const_or_enum' => [
                 ['type' => 'array', 'contains' => ['type' => 'string']],
-                [],
+                ['transform' => ['indexed_to_list']],
             ],
             'array_contains_boolean' => [
                 ['type' => 'array', 'contains' => ['const' => true]],
-                [],
+                ['transform' => ['indexed_to_list']],
             ],
             'array_contains_enum_with_null' => [
                 ['type' => 'array', 'contains' => ['enum' => ['a', null]]],
-                [],
+                ['transform' => ['indexed_to_list']],
             ],
             'array_contains_empty_text' => [
                 ['type' => 'array', 'contains' => ['const' => '']],
-                [],
+                ['transform' => ['indexed_to_list']],
             ],
             'array_contains_empty_enum' => [
                 ['type' => 'array', 'contains' => ['enum' => []]],
-                [],
+                ['transform' => ['indexed_to_list']],
             ],
             'array_min_contains_without_contains' => [
                 ['type' => 'array', 'minContains' => 2, 'maxContains' => 3],
-                [],
+                ['transform' => ['indexed_to_list']],
             ],
         ];
     }

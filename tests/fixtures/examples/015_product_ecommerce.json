@@ -221,10 +221,7 @@
                         },
                         {
                             "type": "Control",
-                            "scope": "#/properties/tags",
-                            "options": {
-                                "type": "tag"
-                            }
+                            "scope": "#/properties/tags"
                         }
                     ]
                 },

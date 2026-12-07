@@ -179,6 +179,16 @@ final class Form implements FormInterface
                         $field->setErrors($this->errors[$name]);
                     }
 
+                    // The errors of the values inside the field (the items
+                    // of an array), by their path in the field.
+                    $itemErrors = [];
+                    foreach ($this->errors ?? [] as $path => $errors) {
+                        if (str_starts_with((string) $path, $name . '.')) {
+                            $itemErrors[substr((string) $path, strlen($name) + 1)] = $errors;
+                        }
+                    }
+                    $field->setItemErrors($itemErrors);
+
                     $fields[$name] = $field;
                 }
             }

@@ -1,0 +1,77 @@
+{
+    "meta": {
+        "name": "Tags",
+        "description": "Fields of tags: a list of texts that are written in one input, each one shown as a chip. Covers a simple field, a field with a maximum of tags that can not be repeated, a required field, and the errors of each tag.",
+        "tags": [
+            "array",
+            "tag"
+        ]
+    },
+    "form": {
+        "schema": {
+            "type": "object",
+            "required": ["topics"],
+            "properties": {
+                "tags": {
+                    "type": "array",
+                    "title": "Tags",
+                    "description": "Write a tag and press Enter or a comma.",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "keywords": {
+                    "type": "array",
+                    "title": "Keywords",
+                    "description": "Up to 5 keywords, of 20 characters at most, without repeating them.",
+                    "items": {
+                        "type": "string",
+                        "maxLength": 20
+                    },
+                    "uniqueItems": true,
+                    "maxItems": 5
+                },
+                "topics": {
+                    "type": "array",
+                    "title": "Topics",
+                    "description": "At least one topic.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "minItems": 1
+                }
+            }
+        },
+        "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+                {
+                    "type": "Control",
+                    "scope": "#/properties/tags",
+                    "options": {
+                        "type": "tag",
+                        "placeholder": "e.g. php"
+                    }
+                },
+                {
+                    "type": "Control",
+                    "scope": "#/properties/keywords",
+                    "options": {
+                        "type": "tag"
+                    }
+                },
+                {
+                    "type": "Control",
+                    "scope": "#/properties/topics",
+                    "options": {
+                        "type": "tag"
+                    }
+                }
+            ]
+        },
+        "data": {
+            "tags": ["php", "json", "forms"],
+            "keywords": ["schema", "validation"]
+        }
+    }
+}

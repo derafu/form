@@ -30,4 +30,13 @@ interface WidgetInterface
      * @return bool True if the widget supports floating labels, false otherwise.
      */
     public function supportsFloatingLabel(): bool;
+
+    /**
+     * Checks if the widget renders the errors of the items of its value next
+     * to each item (a collection in each row, a field of tags in each tag).
+     *
+     * @return bool True if the widget renders them, false if they are rendered
+     * with the errors of the field.
+     */
+    public function supportsItemErrors(): bool;
 }

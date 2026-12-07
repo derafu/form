@@ -23,6 +23,7 @@ use Derafu\Form\Contract\Schema\ArraySchemaInterface;
 use Derafu\Form\Contract\Schema\BooleanSchemaInterface;
 use Derafu\Form\Contract\Schema\IntegerSchemaInterface;
 use Derafu\Form\Contract\Schema\NumberSchemaInterface;
+use Derafu\Form\Contract\Schema\ObjectSchemaInterface;
 use Derafu\Form\Contract\Schema\PropertySchemaInterface;
 use Derafu\Form\Contract\Schema\StringSchemaInterface;
 use Derafu\Form\Contract\UiSchema\ControlInterface;
@@ -117,22 +118,111 @@ final class FormRulesResolver implements FormRulesResolverInterface
                 RuleSet::fromArray($explicitRules[$fieldName] ?? [])
             );
 
-            // Ensure 'required' fires first and appears exactly once for
-            // required fields, regardless of what additional rules may have
-            // added. This produces a meaningful "required" error rather than
-            // "invalid file format" when no value is submitted.
-            if ($field->isRequired()) {
-                $validate = array_values(
-                    array_filter($rules->validate, fn (string $r) => $r !== 'required')
-                );
-                array_unshift($validate, 'required');
-                $rules = new RuleSet($rules->cast, $rules->transform, $rules->sanitize, $validate);
-            }
+            $fieldRules[$fieldName] = $this->withRequired($rules, $field->isRequired());
 
-            $fieldRules[$fieldName] = $rules;
+            // The items of an array are not fields of the form: their rules
+            // are the ones of the schema of its items, in the path of the field
+            // with `*` in the place of the position of each item. The value
+            // of an upload is not the one that its schema describes (see
+            // resolveFieldToRules()): it has no rules of the schema, neither
+            // for it nor for its items.
+            $property = $field->getProperty();
+            if ($property instanceof ArraySchemaInterface && !$this->isUploadControl($field->getControl())) {
+                $fieldRules += $this->resolveItemsToRules($property, $fieldName, $explicitRules);
+            }
         }
 
         return $fieldRules;
+    }
+
+    /**
+     * Ensures that 'required' fires first and appears exactly once when the
+     * value is required, regardless of what additional rules may have added.
+     * This produces a meaningful "required" error rather than "invalid file
+     * format" when no value is submitted.
+     */
+    private function withRequired(RuleSet $rules, bool $required): RuleSet
+    {
+        if (!$required) {
+            return $rules;
+        }
+
+        $validate = array_values(
+            array_filter($rules->validate, fn (string $r) => $r !== 'required')
+        );
+        array_unshift($validate, 'required');
+
+        return new RuleSet($rules->cast, $rules->transform, $rules->sanitize, $validate);
+    }
+
+    /**
+     * Resolves the rules of the items of an array, from the schema of its
+     * items.
+     *
+     * @param ArraySchemaInterface $array The schema of the array.
+     * @param string $path The path of the array (`tags`, `tags.*.words`).
+     * @param array<string, array<string, mixed>> $explicitRules The rules of the
+     * form's 'rules' section, by path.
+     * @return array<string, RuleSet> The rules, by path (`tags.*`).
+     */
+    private function resolveItemsToRules(ArraySchemaInterface $array, string $path, array $explicitRules): array
+    {
+        $items = $array->getItems();
+
+        // An item that is in the array has a value: an empty item is not
+        // an item that is missing, it is an item that has no value. An
+        // array without `items` accepts any item, but it must have one.
+        return $items !== null
+            ? $this->resolveNodeToRules($items, $path . '.*', true, $explicitRules)
+            : [$path . '.*' => $this->withRequired(
+                RuleSet::fromArray($explicitRules[$path . '.*'] ?? []),
+                true
+            )]
+        ;
+    }
+
+    /**
+     * Resolves the rules of a value that is inside an item of an array, and
+     * the ones of the values that it has.
+     *
+     * The properties of an object that is an item are not fields of the
+     * form either: they are reached through the item.
+     *
+     * @param PropertySchemaInterface $schema The schema of the value.
+     * @param string $path The path of the value (`tags.*`, `tags.*.tag`).
+     * @param bool $required Whether the object that has the value requires it.
+     * @param array<string, array<string, mixed>> $explicitRules The rules of the
+     * form's 'rules' section, by path.
+     * @return array<string, RuleSet> The rules, by path.
+     */
+    private function resolveNodeToRules(
+        PropertySchemaInterface $schema,
+        string $path,
+        bool $required,
+        array $explicitRules
+    ): array {
+        $rules = [$path => $this->withRequired(
+            $this->mergeAdditionalRules(
+                $this->deriveRules($schema),
+                RuleSet::fromArray($explicitRules[$path] ?? [])
+            ),
+            $required
+        )];
+
+        if ($schema instanceof ArraySchemaInterface) {
+            $rules += $this->resolveItemsToRules($schema, $path, $explicitRules);
+        } elseif ($schema instanceof ObjectSchemaInterface) {
+            foreach ($schema->getProperties() as $name => $property) {
+                $rules += $this->resolveNodeToRules(
+                    $property,
+                    $path . '.' . $name,
+                    in_array($name, $schema->getRequired(), true),
+                    $explicitRules
+                );
+            }
+        }
+
+        return $rules;
     }
 
     /**
@@ -154,8 +244,7 @@ final class FormRulesResolver implements FormRulesResolverInterface
         // PSR-7 UploadedFileInterface), never a plain string. Applying cast or
         // sanitize rules designed for strings would throw a CastingException.
         // Their only relevant processing is file/image validation.
-        $uploadControls = ['file', 'image'];
-        if (in_array($control->getControlType(), $uploadControls, true)) {
+        if ($this->isUploadControl($control)) {
             return $this->resolveUploadRules($control, $additionalRules);
         }
 
@@ -171,7 +260,11 @@ final class FormRulesResolver implements FormRulesResolverInterface
         ;
         $rules = new RuleSet(
             cast: $rules->cast,
-            transform: array_merge($rules->transform, $this->derivesControlTransformRules($control)),
+            transform: array_merge(
+                $this->derivesFieldTransformRules($property),
+                $rules->transform,
+                $this->derivesControlTransformRules($control)
+            ),
             sanitize: $sanitize,
             validate: array_values(array_unique(array_merge(
                 $rules->validate,
@@ -181,6 +274,14 @@ final class FormRulesResolver implements FormRulesResolverInterface
 
         // Merge explicit rules from the form's 'rules' section on top.
         return $this->mergeAdditionalRules($rules, $additionalRules);
+    }
+
+    /**
+     * Whether the control is an upload (`file`, `image`).
+     */
+    private function isUploadControl(ControlInterface $control): bool
+    {
+        return in_array($control->getControlType(), ['file', 'image'], true);
     }
 
     /**
@@ -277,6 +378,14 @@ final class FormRulesResolver implements FormRulesResolverInterface
      */
     private function derivesTransformRules(PropertySchemaInterface $property): array
     {
+        // An array of the schema is a list. The keys that the browser sends
+        // with its items (`tags[3]`) are positions, not data: the items
+        // keep their order and the keys are 0, 1, 2... A key that is not a
+        // position (`tags[x]`) is not an item of a list.
+        if ($property instanceof ArraySchemaInterface) {
+            return ['indexed_to_list'];
+        }
+
         return $property instanceof StringSchemaInterface && $property->getFormat() === 'email'
             ? ['lowercase']
             : [];
@@ -374,6 +483,13 @@ final class FormRulesResolver implements FormRulesResolverInterface
             array_push($rules, ...$this->derivesNumericLimitRules($property));
         }
 
+        // An object is an array of PHP: an item of an array that must be an
+        // object and is a text is not one. It is not a map, because PHP turns
+        // the name of a property that is a number (`"1"`) into an integer key.
+        if ($property instanceof ObjectSchemaInterface) {
+            $rules[] = 'array';
+        }
+
         // Array validations.
         if ($property instanceof ArraySchemaInterface) {
             if ($property->getMinItems() !== null) {
@@ -386,12 +502,6 @@ final class FormRulesResolver implements FormRulesResolverInterface
 
             if ($property->needUniqueItems() === true) {
                 $rules[] = 'unique';
-            }
-
-            // The elements must be some of the choices (a multiple selection).
-            $itemChoices = $property->getItems()?->getChoices();
-            if ($itemChoices !== null) {
-                $rules[] = $this->inRule(array_keys($itemChoices));
             }
 
             array_push($rules, ...$this->derivesContainsRules($property));
@@ -521,6 +631,23 @@ final class FormRulesResolver implements FormRulesResolverInterface
     // =========================================================================
     // UI control derivation helpers
     // =========================================================================
+
+    /**
+     * The transforms of a field that come from its schema as a field.
+     *
+     * @param PropertySchemaInterface $property The schema of the field.
+     * @return list<string>
+     */
+    private function derivesFieldTransformRules(PropertySchemaInterface $property): array
+    {
+        // A field that is an array or an object and is drawn as text (the
+        // input of a value that has no widget of its own, the JSON editor)
+        // has its value written as JSON (see InputWidgetRenderer): it comes
+        // back as JSON, and it is read as JSON.
+        return $property instanceof ArraySchemaInterface || $property instanceof ObjectSchemaInterface
+            ? ['json_to_array']
+            : [];
+    }
 
     /**
      * @param ControlInterface $control The UI control element.

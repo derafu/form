@@ -95,7 +95,7 @@ final class TypeBehaviourTest extends TestCase
             'range' => [RangeType::class, 'range', ['type' => 'number'], [1, '1.5'], ['x', null], false],
             'search' => [SearchType::class, 'search', ['type' => 'string'], ['x'], [1, null], false],
             'slider' => [SliderType::class, 'slider', ['type' => 'number'], [1, '1.5'], ['x', null], false],
-            'tag' => [TagType::class, 'tag', ['type' => 'string'], ['x'], [1, null], false],
+            'tag' => [TagType::class, 'tag', ['type' => 'array', 'items' => ['type' => 'string']], [['php', 'json'], []], ['x', [1], ['a' => 'x'], null], false],
             'text' => [TextType::class, 'text', ['type' => 'string'], ['x', ''], [1, null, []], false],
             'textarea' => [TextareaType::class, 'textarea', ['type' => 'string'], ['x'], [1, null], false],
             'password' => [PasswordType::class, 'password', ['type' => 'string', 'format' => 'password'], ['x'], [1, null], false],

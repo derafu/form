@@ -138,6 +138,10 @@ return [
         'La opción "renderer" en SelectWidgetRenderer debe ser una instancia de FormRendererInterface.',
     'The "renderer" option in SliderWidgetRenderer must be an instance of FormRendererInterface.' =>
         'La opción "renderer" en SliderWidgetRenderer debe ser una instancia de FormRendererInterface.',
+    'The "renderer" option in TagWidgetRenderer must be an instance of FormRendererInterface.' =>
+        'La opción "renderer" en TagWidgetRenderer debe ser una instancia de FormRendererInterface.',
+    'TagWidgetRenderer requires an ArraySchemaInterface property.' =>
+        'TagWidgetRenderer requiere una propiedad ArraySchemaInterface.',
     'The "renderer" option in TextareaWidgetRenderer must be an instance of FormRendererInterface.' =>
         'La opción "renderer" en TextareaWidgetRenderer debe ser una instancia de FormRendererInterface.',
     'FormRules does not support offsetSet(). Use fill() to populate resolved rules.' =>

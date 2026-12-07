@@ -38,6 +38,14 @@ final class Widget implements WidgetInterface
      */
     public function supportsFloatingLabel(): bool
     {
-        return !in_array($this->type, ['collection', 'checkboxes', 'radio', 'checkbox']);
+        return !in_array($this->type, ['collection', 'checkboxes', 'radio', 'checkbox', 'tag']);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public function supportsItemErrors(): bool
+    {
+        return in_array($this->type, ['collection', 'tag'], true);
     }
 }

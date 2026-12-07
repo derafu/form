@@ -1,0 +1,47 @@
+{#
+   This template renders a field of tags: each tag is a chip with a hidden
+   input (name[]), and the text that is being written is in an input without a
+   name, that the script of the widget (tag-input.js) turns into chips.
+
+   Parameters:
+
+     - name: The name of the field (the chips send name[]).
+     - tags: The tags, each one with its value and the errors of its item.
+     - attrs: The attributes of the input where the tags are written.
+     - has_errors: Whether the field or one of its items has errors.
+     - is_required: Whether the field requires at least one tag.
+     - max_items: The maximum number of tags, or null.
+#}
+
+{% set attr_string = '' %}
+{% for attr_name, attr_value in attrs %}
+    {% if attr_value is same as(true) %}
+        {% set attr_string = attr_string ~ ' ' ~ attr_name %}
+    {% elseif attr_value is not same as(false) %}
+        {% set attr_string = attr_string ~ ' ' ~ attr_name ~ '="' ~ attr_value|e('html_attr') ~ '"' %}
+    {% endif %}
+{% endfor %}
+
+<div class="derafu-form-tag-widget form-control d-flex flex-wrap align-items-center gap-1{% if has_errors %} is-invalid{% endif %}"
+     data-name="{{ name }}"
+     data-max-items="{{ max_items is not null ? max_items : '' }}"
+     data-required="{{ is_required ? '1' : '0' }}">
+    {% for tag in tags %}
+        <span class="derafu-form-tag badge d-inline-flex align-items-center {{ tag.errors ? 'text-bg-danger' : 'text-bg-secondary' }}"{% if tag.errors %} title="{{ tag.errors|join(' ')|e('html_attr') }}"{% endif %}>
+            <span class="derafu-form-tag-text">{{ tag.value }}</span>
+            <input type="hidden" name="{{ name }}[]" value="{{ tag.value|e('html_attr') }}">
+            <button type="button" class="btn-close btn-close-white ms-1" style="font-size:.6em" aria-label="&times;" onclick="TagInput.remove(this)"></button>
+        </span>
+    {% endfor %}
+    <input{{ attr_string|raw }}>
+</div>
+{% set item_errors = tags|filter(tag => tag.errors) %}
+{% if item_errors %}
+    <ul class="derafu-form-tag-errors list-unstyled mb-0 invalid-feedback d-block">
+        {% for tag in item_errors %}
+            {% for error in tag.errors %}
+                <li><i class="fa-solid fa-exclamation-circle"></i> <strong>{{ tag.value }}</strong>: {{ error }}</li>
+            {% endfor %}
+        {% endfor %}
+    </ul>
+{% endif %}

@@ -570,7 +570,9 @@ final class FormDataProcessorCompositeRuleTest extends TestCase
             ['trigger' => 'invoice', 'dependent' => 'value']
         );
 
-        $this->assertTrue($result->isValid());
+        // The text is not the list that the trigger is: it is an error of the
+        // trigger, and the rule does not make the dependent active.
+        $this->assertSame(['trigger'], array_keys($result->getErrors()));
         $this->assertArrayNotHasKey('dependent', $this->processedData($result));
     }
 

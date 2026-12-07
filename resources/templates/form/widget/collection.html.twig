@@ -38,9 +38,12 @@
 
         {# Data rows (each row_widgets is an array of rendered widget HTML) #}
         <div class="derafu-form-collection-rows" id="{{ field_name }}_rows">
-            {% for i, row_widgets in rows %}
+            {% for i, row in rows %}
                 <div class="derafu-form-collection-row row g-2 align-items-center mb-1" data-index="{{ i }}">
-                    {% for widget in row_widgets %}
+                    {% if row.errors %}
+                        <div class="col-12">{{ row.errors|raw }}</div>
+                    {% endif %}
+                    {% for widget in row.widgets %}
                         <div class="col">{{ widget|raw }}</div>
                     {% endfor %}
                     {% if not fixed_size %}
@@ -59,7 +62,7 @@
 
         <template id="{{ field_name }}_template">
             <div class="derafu-form-collection-row row g-2 align-items-center mb-1" data-index="__INDEX__">
-                {% for widget in template_row %}
+                {% for widget in template_row.widgets %}
                     <div class="col">{{ widget|raw }}</div>
                 {% endfor %}
                 {% if not fixed_size %}

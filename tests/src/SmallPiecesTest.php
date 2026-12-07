@@ -34,6 +34,7 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\Derafu\Form\Renderer\Widget\InputWidgetRenderer::class)]
 #[UsesClass(\Derafu\Form\Renderer\Widget\RadioWidgetRenderer::class)]
 #[UsesClass(\Derafu\Form\Renderer\Widget\SliderWidgetRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Widget\TagWidgetRenderer::class)]
 #[UsesClass(\Derafu\Form\Schema\BooleanSchema::class)]
 #[UsesClass(\Derafu\Form\Schema\PropertyDefinition::class)]
 #[UsesClass(\Derafu\Form\Schema\StringSchema::class)]
@@ -89,7 +90,7 @@ final class SmallPiecesTest extends TestCase
 
         $this->assertInstanceOf(InputWidgetRenderer::class, $renderers['text']);
         $this->assertSame(
-            ['text', 'button', 'color', 'checkbox', 'date', 'datetime', 'email', 'file', 'hidden', 'image', 'month', 'number', 'password', 'range', 'reset', 'search', 'submit', 'tel', 'time', 'url', 'week', 'textarea', 'checkboxes', 'collection', 'select', 'radio', 'slider'],
+            ['text', 'button', 'color', 'checkbox', 'date', 'datetime', 'email', 'file', 'hidden', 'image', 'month', 'number', 'password', 'range', 'reset', 'search', 'submit', 'tel', 'time', 'url', 'week', 'textarea', 'checkboxes', 'collection', 'select', 'radio', 'slider', 'tag'],
             array_keys($renderers)
         );
     }

@@ -83,6 +83,13 @@ final class FormField implements FormFieldInterface
     private array $errors = [];
 
     /**
+     * The errors of the values inside the field, by their path in the field.
+     *
+     * @var array<array-key, array<string>>
+     */
+    private array $itemErrors = [];
+
+    /**
      * Constructs a new form field.
      *
      * @param PropertySchemaInterface $property The property associated with
@@ -271,7 +278,29 @@ final class FormField implements FormFieldInterface
      */
     public function isValid(): bool
     {
-        return empty($this->errors);
+        return empty($this->errors) && empty($this->itemErrors);
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * @return array<array-key, array<string>>
+     */
+    public function getItemErrors(): array
+    {
+        return $this->itemErrors;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * @param array<array-key, array<string>> $errors
+     */
+    public function setItemErrors(array $errors): static
+    {
+        $this->itemErrors = $errors;
+
+        return $this;
     }
 
     /**

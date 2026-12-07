@@ -131,7 +131,7 @@ final class FormRenderer implements FormRendererInterface
     ): string {
         $context = [
             'field' => $field,
-            'errors' => $field->getErrors(),
+            'errors' => $this->resolveErrors($field),
             'options' => $options,
         ];
 
@@ -211,9 +211,10 @@ final class FormRenderer implements FormRendererInterface
                 $options
             ),
             'errors' => $this->renderErrors($field, $options),
-            'has_errors' => !$field->isValid(),
+            'has_errors' => $this->resolveErrors($field) !== [],
             'widget' => $this->renderWidget($field, $options),
             'help' => $this->renderHelp($field, $options),
+            'has_help' => ($field->getProperty()->getDescription() ?? '') !== '',
             'options' => $options,
         ];
 
@@ -385,5 +386,26 @@ final class FormRenderer implements FormRendererInterface
     public function getRenderer(): RendererInterface
     {
         return $this->renderer;
+    }
+
+    /**
+     * Resolves the errors that are rendered with the errors of the field.
+     *
+     * The errors of the items that the widget does not render next to each
+     * item are errors of the field too.
+     *
+     * @param FormFieldInterface $field The field.
+     * @return array<int, string> The errors, without repeated ones.
+     */
+    private function resolveErrors(FormFieldInterface $field): array
+    {
+        $errors = $field->getErrors();
+        if (!$field->getWidget()->supportsItemErrors()) {
+            foreach ($field->getItemErrors() as $itemErrors) {
+                array_push($errors, ...$itemErrors);
+            }
+        }
+
+        return array_values(array_unique($errors));
     }
 }

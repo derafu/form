@@ -17,7 +17,8 @@ use Derafu\Form\Abstract\AbstractType;
 /**
  * Represents a tag type in the form.
  *
- * A tag type allows users to enter one or more tags.
+ * A tag type allows users to enter one or more tags: its value is a list of
+ * texts.
  */
 final class TagType extends AbstractType
 {
@@ -34,6 +35,31 @@ final class TagType extends AbstractType
      */
     public function validateValue(mixed $value): bool
     {
-        return is_string($value);
+        if (!is_array($value) || !array_is_list($value)) {
+            return false;
+        }
+
+        foreach ($value as $tag) {
+            if (!is_string($tag)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * @return array<string, mixed>
+     */
+    public function getJsonSchema(): array
+    {
+        return [
+            'type' => 'array',
+            'items' => [
+                'type' => 'string',
+            ],
+        ];
     }
 }

@@ -19,6 +19,7 @@ use Derafu\Form\Renderer\Widget\InputWidgetRenderer;
 use Derafu\Form\Renderer\Widget\RadioWidgetRenderer;
 use Derafu\Form\Renderer\Widget\SelectWidgetRenderer;
 use Derafu\Form\Renderer\Widget\SliderWidgetRenderer;
+use Derafu\Form\Renderer\Widget\TagWidgetRenderer;
 use Derafu\Form\Renderer\Widget\TextareaWidgetRenderer;
 
 /**
@@ -60,6 +61,7 @@ final class WidgetRendererProvider implements WidgetRendererProviderInterface
             'select' => new SelectWidgetRenderer(),
             'radio' => new RadioWidgetRenderer(),
             'slider' => new SliderWidgetRenderer(),
+            'tag' => new TagWidgetRenderer(),
         ];
     }
 }

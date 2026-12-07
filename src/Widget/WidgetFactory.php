@@ -119,6 +119,10 @@ final class WidgetFactory implements WidgetFactoryInterface
         } elseif ($type === 'boolean') {
             return 'checkbox';
         } elseif ($type === 'array') {
+            // A list of texts that is written as tags.
+            if ($control->getControlType() === 'tag') {
+                return 'tag';
+            }
             if (
                 $property instanceof ArraySchemaInterface
                 && $property->getItems() !== null

@@ -169,9 +169,27 @@ interface FormFieldInterface extends JsonSerializable
     public function setErrors(array $errors): static;
 
     /**
+     * Gets the errors of the values inside the field (the items of an
+     * array, and what they have), by their path in the field (`2`, `0.tag`).
+     *
+     * @return array<array-key, array<string>> The errors, by path.
+     */
+    public function getItemErrors(): array;
+
+    /**
+     * Sets the errors of the values inside the field.
+     *
+     * @param array<array-key, array<string>> $errors The errors, by path in the
+     * field.
+     * @return static The current instance.
+     */
+    public function setItemErrors(array $errors): static;
+
+    /**
      * Checks if the field is valid.
      *
-     * @return bool True if the field has no errors, false otherwise.
+     * @return bool True if the field has no errors, neither its own nor of the
+     * values inside it, false otherwise.
      */
     public function isValid(): bool;
 

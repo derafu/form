@@ -46,6 +46,7 @@ use Derafu\Form\Renderer\Widget\InputWidgetRenderer;
 use Derafu\Form\Renderer\Widget\RadioWidgetRenderer;
 use Derafu\Form\Renderer\Widget\SelectWidgetRenderer;
 use Derafu\Form\Renderer\Widget\SliderWidgetRenderer;
+use Derafu\Form\Renderer\Widget\TagWidgetRenderer;
 use Derafu\Form\Renderer\Widget\TextareaWidgetRenderer;
 use Derafu\Form\Renderer\WidgetRendererProvider;
 use Derafu\Form\Renderer\WidgetRendererRegistry;
@@ -154,6 +155,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(RadioWidgetRenderer::class)]
 #[CoversClass(SelectWidgetRenderer::class)]
 #[CoversClass(SliderWidgetRenderer::class)]
+#[CoversClass(TagWidgetRenderer::class)]
 #[CoversClass(TextareaWidgetRenderer::class)]
 #[CoversClass(BooleanType::class)]
 #[CoversClass(ChoiceType::class)]

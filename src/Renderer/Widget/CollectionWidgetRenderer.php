@@ -42,6 +42,12 @@ use Derafu\Value\ValueType;
 final class CollectionWidgetRenderer implements WidgetRendererInterface
 {
     /**
+     * The name of the value of a row whose item is not an object (a text, a
+     * number, a list): the row is drawn as an object with only that value.
+     */
+    private const VALUE = 'value';
+
+    /**
      * {@inheritDoc}
      *
      * @param array<string, mixed> $options
@@ -79,6 +85,11 @@ final class CollectionWidgetRenderer implements WidgetRendererInterface
             $rows = [];
         }
 
+        // An item that is not an object is the only value of its row.
+        if (!$this->hasObjectRows($itemsSchema)) {
+            $rows = array_map(static fn (mixed $row): array => [self::VALUE => $row], $rows);
+        }
+
         $fieldName = $field->getName();
         $controls = $this->simpleDetailControls($detailUiSchema);
 
@@ -90,19 +101,22 @@ final class CollectionWidgetRenderer implements WidgetRendererInterface
                     $formRenderer,
                     $itemsSchema,
                     $detailUiSchema,
+                    $controls,
                     ValueType::map()->parse(
                         is_array($rowData) ? $rowData : [],
                         path: $fieldName . '[' . $i . ']',
                         source: 'collection row'
                     ),
                     $fieldName,
-                    $i
+                    $i,
+                    $field->getItemErrors()
                 );
             }
             $templateRow = $this->renderSimpleRow(
                 $formRenderer,
                 $itemsSchema,
                 $detailUiSchema,
+                $controls,
                 [],
                 $fieldName,
                 '__INDEX__'
@@ -117,7 +131,8 @@ final class CollectionWidgetRenderer implements WidgetRendererInterface
                     $detailUiSchema,
                     $rowData,
                     $fieldName,
-                    $i
+                    $i,
+                    $field->getItemErrors()
                 );
             }
             $templateRow = $this->renderRow(
@@ -145,23 +160,56 @@ final class CollectionWidgetRenderer implements WidgetRendererInterface
      * Builds a sub-form for a single row and applies the name pattern.
      *
      * @param array<string, mixed> $rowData
+     * @param array<array-key, array<string>> $itemErrors The errors of the
+     * items of the collection, by their path in it.
      */
     private function buildSubForm(
         ?PropertySchemaInterface $itemsSchema,
         FormUiSchemaInterface $detailUiSchema,
         array $rowData,
         string $fieldName,
-        int|string $index
+        int|string $index,
+        array $itemErrors = []
     ): Form {
-        $schema = FormSchema::fromArray($itemsSchema?->toArray() ?? []);
+        $objectRows = $this->hasObjectRows($itemsSchema);
+        $schema = FormSchema::fromArray(
+            $objectRows
+            ? $itemsSchema?->toArray() ?? []
+            : ['type' => 'object', 'properties' => [self::VALUE => $itemsSchema?->toArray() ?? []]]
+        );
+
+        // The errors of the row. In a row of an object, the ones of the row
+        // itself are errors of its form as a whole, and the ones of its values
+        // are errors of its fields. In a row of another item, they are the
+        // errors of its only value.
+        $rowErrors = [];
+        $valueErrors = [];
+        foreach ($itemErrors as $path => $errors) {
+            $path = (string) $path;
+            if ($path === (string) $index) {
+                if ($objectRows) {
+                    array_push($rowErrors, ...$errors);
+                } else {
+                    $valueErrors[self::VALUE] = $errors;
+                }
+            } elseif (str_starts_with($path, $index . '.')) {
+                $rest = substr($path, strlen((string) $index) + 1);
+                $valueErrors[$objectRows ? $rest : self::VALUE . '.' . $rest] = $errors;
+            }
+        }
 
         $subForm = new Form(
             schema: $schema,
             uischema: $detailUiSchema,
             data: $rowData ? FormData::fromArray($rowData) : null,
+            errors: $valueErrors,
+            formErrors: $rowErrors,
         );
 
-        $namePattern = $fieldName . '[' . $index . '][%s]';
+        // The value of a row that is not an object is the item itself.
+        $namePattern = $objectRows
+            ? $fieldName . '[' . $index . '][%s]'
+            : $fieldName . '[' . $index . ']';
         foreach ($subForm->getFields() as $subField) {
             $subField->setNamePattern($namePattern);
         }
@@ -170,7 +218,11 @@ final class CollectionWidgetRenderer implements WidgetRendererInterface
     }
 
     /**
-     * Renders a complex row as a full sub-form (block mode).
+     * Renders a complex row as a full sub-form (block mode), with the errors
+     * of the row and of its fields.
+     *
+     * @param array<array-key, array<string>> $itemErrors The errors of the
+     * items of the collection, by their path in it.
      */
     private function renderRow(
         FormRendererInterface $formRenderer,
@@ -178,7 +230,8 @@ final class CollectionWidgetRenderer implements WidgetRendererInterface
         FormUiSchemaInterface $detailUiSchema,
         mixed $rowData,
         string $fieldName,
-        int|string $index
+        int|string $index,
+        array $itemErrors = []
     ): string {
         if (is_string($rowData)) {
             $rowData = json_decode($rowData, true) ?? [];
@@ -196,48 +249,73 @@ final class CollectionWidgetRenderer implements WidgetRendererInterface
                 source: 'collection row'
             ),
             $fieldName,
-            $index
+            $index,
+            $itemErrors
         );
 
-        return $formRenderer->renderElement(
-            $subForm->getUiSchema(),
-            $subForm,
-            ['floating_labels' => false]
-        );
+        return $formRenderer->renderGlobalErrors($subForm)
+            . $formRenderer->renderElement(
+                $subForm->getUiSchema(),
+                $subForm,
+                ['floating_labels' => false]
+            );
     }
 
     /**
-     * Renders a simple row as an array of widget HTML strings (table mode).
+     * Renders a simple row as an array of widget HTML strings (table mode),
+     * each one with the errors of its field, and the errors of the row.
      *
+     * @param list<ControlInterface> $controls The controls of the detail.
      * @param array<string, mixed> $rowData
-     * @return list<string>
+     * @param array<array-key, array<string>> $itemErrors The errors of the
+     * items of the collection, by their path in it.
+     * @return array{widgets: list<string>, errors: string}
      */
     private function renderSimpleRow(
         FormRendererInterface $formRenderer,
         ?PropertySchemaInterface $itemsSchema,
         FormUiSchemaInterface $detailUiSchema,
+        array $controls,
         array $rowData,
         string $fieldName,
-        int|string $index
+        int|string $index,
+        array $itemErrors = []
     ): array {
         $subForm = $this->buildSubForm(
             $itemsSchema,
             $detailUiSchema,
             $rowData,
             $fieldName,
-            $index
+            $index,
+            $itemErrors
         );
 
+        // Each widget with the errors of its field below it.
         $widgets = [];
-        foreach ($subForm->getUiSchema()->getElements() as $controlElement) {
-            $widgets[] = $formRenderer->renderElement(
-                $controlElement,
+        foreach ($controls as $control) {
+            $html = $formRenderer->renderElement(
+                $control,
                 $subForm,
                 ['render_mode' => 'widget']
             );
+            // The errors of the items that the widget of the field renders
+            // next to each item are not among its errors.
+            $subField = $subForm->getField($control->getPropertyName());
+            if ($subField !== null) {
+                $errors = trim($formRenderer->renderErrors($subField));
+                if ($errors !== '') {
+                    $html .= '<div class="invalid-feedback d-block">'
+                        . $errors
+                        . '</div>';
+                }
+            }
+            $widgets[] = $html;
         }
 
-        return $widgets;
+        return [
+            'widgets' => $widgets,
+            'errors' => $formRenderer->renderGlobalErrors($subForm),
+        ];
     }
 
     /**
@@ -269,6 +347,14 @@ final class CollectionWidgetRenderer implements WidgetRendererInterface
         ?PropertySchemaInterface $itemsSchema,
         array $controls
     ): array {
+        // A row of an item that is not an object has the title of its
+        // items, if they have one.
+        if (!$this->hasObjectRows($itemsSchema)) {
+            $title = $itemsSchema?->getTitle();
+
+            return $title !== null ? [$title] : [];
+        }
+
         $headers = [];
         foreach ($controls as $element) {
             $propName = $element->getPropertyName();
@@ -288,7 +374,12 @@ final class CollectionWidgetRenderer implements WidgetRendererInterface
     private function buildDefaultDetail(?PropertySchemaInterface $itemsSchema): FormUiSchemaInterface
     {
         $layout = new VerticalLayout();
-        if ($itemsSchema instanceof ObjectSchemaInterface) {
+        if (!$this->hasObjectRows($itemsSchema)) {
+            $layout->addElement(Control::fromArray([
+                'type' => 'Control',
+                'scope' => '#/properties/' . self::VALUE,
+            ]));
+        } elseif ($itemsSchema instanceof ObjectSchemaInterface) {
             foreach (array_keys($itemsSchema->getProperties()) as $propName) {
                 $layout->addElement(Control::fromArray([
                     'type' => 'Control',
@@ -298,5 +389,14 @@ final class CollectionWidgetRenderer implements WidgetRendererInterface
         }
 
         return $layout;
+    }
+
+    /**
+     * Whether the items are objects, each one drawn with its values. An
+     * array without `items` has rows of objects too.
+     */
+    private function hasObjectRows(?PropertySchemaInterface $itemsSchema): bool
+    {
+        return $itemsSchema === null || $itemsSchema instanceof ObjectSchemaInterface;
     }
 }

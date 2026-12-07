@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Derafu\Form\Processor;
 
 use Derafu\DataProcessor\Contract\ProcessorInterface;
+use Derafu\DataProcessor\RuleSet;
 use Derafu\DataProcessor\ValueObject\ProcessorContext;
 use Derafu\Form\Contract\Captcha\CaptchaProviderInterface;
 use Derafu\Form\Contract\Csrf\CsrfTokenManagerInterface;
@@ -21,7 +22,10 @@ use Derafu\Form\Contract\FormInterface;
 use Derafu\Form\Contract\Processor\FormDataProcessorInterface;
 use Derafu\Form\Contract\Processor\FormRulesResolverInterface;
 use Derafu\Form\Contract\Processor\UiSchemaRuleEvaluatorInterface;
+use Derafu\Form\Contract\Rules\FormRulesInterface;
+use Derafu\Form\Contract\Schema\ArraySchemaInterface;
 use Derafu\Form\Contract\Schema\ObjectSchemaInterface;
+use Derafu\Form\Contract\Schema\PropertySchemaInterface;
 use Derafu\Form\Data\FieldPath;
 use Derafu\Form\Exception\CaptchaUnavailableException;
 use Derafu\Translation\Contract\TranslatableInterface;
@@ -193,20 +197,25 @@ final class FormDataProcessor implements FormDataProcessorInterface
                 $fieldValue = false;
             }
 
-            try {
-                // Process the field value through all rules.
-                $processedValue = $this->processor->process(
+            // Process the field value through all rules. The errors are
+            // collected by path: the one of the field and the ones of the
+            // values inside it (the items of an array).
+            $processedData = FieldPath::set(
+                $processedData,
+                $fieldName,
+                $this->processValue(
                     $fieldValue,
-                    $fieldRules
-                );
-                $processedData = FieldPath::set($processedData, $fieldName, $processedValue);
-            } catch (Throwable $e) {
-                // Collect validation and other processing errors.
-                $errors[$fieldName] = [$this->resolveErrorMessage($e)];
-                $isValid = false;
-                // Keep original value for invalid fields.
-                $processedData = FieldPath::set($processedData, $fieldName, $fieldValue);
-            }
+                    $field->getProperty(),
+                    $fieldName,
+                    $fieldName,
+                    $form->getRules(),
+                    $errors
+                )
+            );
+        }
+
+        if ($errors !== []) {
+            $isValid = false;
         }
 
         // The fields that an object requires when another one has a value
@@ -249,6 +258,164 @@ final class FormDataProcessor implements FormDataProcessorInterface
         }
 
         return new ProcessResult($form, $processedData, $errors, $isValid, $formErrors);
+    }
+
+    /**
+     * Processes a value with its rules, and the values that it has with theirs.
+     *
+     * A value that has values with rules (the items of an array, the
+     * properties of an object that is an item) is processed in three steps:
+     * first its cast, transforms and sanitizers, that give the array or the
+     * object; then its values, each one with its rules; and last its
+     * validators, that see the values already processed (two tags are the
+     * same tag after they are trimmed).
+     *
+     * The items of an array are in the positions of the list that its
+     * transforms give (`indexed_to_list`), and so are their errors.
+     *
+     * The properties of an object that is a field are fields of the form, and
+     * are processed as fields: only the ones of an item are reached here.
+     *
+     * A value that is not valid has its error in its path, and it is kept as
+     * it was sent; an array or an object keeps what was processed of it, with
+     * the values that are not valid as they were sent.
+     *
+     * @param mixed $value The value.
+     * @param PropertySchemaInterface|null $schema The schema of the value, or
+     * `null` when it has none (an item of an array without `items`).
+     * @param string $pattern The path of its rules (`tags.*.tag`).
+     * @param string $path The path of the value (`tags.2.tag`).
+     * @param FormRulesInterface $rules The rules of the form, by path.
+     * @param array<string, list<string>> $errors The errors, by path.
+     * @return mixed The processed value.
+     */
+    private function processValue(
+        mixed $value,
+        ?PropertySchemaInterface $schema,
+        string $pattern,
+        string $path,
+        FormRulesInterface $rules,
+        array &$errors
+    ): mixed {
+        $set = RuleSet::fromArray($rules[$pattern]);
+        $children = $this->childrenOf($schema, $pattern, $rules);
+
+        try {
+            if ($children === []) {
+                return $this->processor->process($value, $set);
+            }
+
+            $processed = $this->processor->process(
+                $value,
+                new RuleSet($set->cast, $set->transform, $set->sanitize)
+            );
+        } catch (Throwable $e) {
+            $errors[$path] = [$this->resolveErrorMessage($e)];
+
+            return $value;
+        }
+
+        if (is_array($processed)) {
+            $sent = $processed;
+            $processed = [];
+            foreach ($children as $key => [$childSchema, $childPattern]) {
+                foreach ($key === '*' ? array_keys($sent) : [$key] as $childKey) {
+                    $processed[$childKey] = $this->processValue(
+                        $sent[$childKey] ?? null,
+                        $childSchema,
+                        $childPattern,
+                        $path . '.' . $childKey,
+                        $rules,
+                        $errors
+                    );
+                }
+            }
+
+            if ($schema instanceof ObjectSchemaInterface) {
+                // The properties that the object requires when another one has
+                // a value (`dependentRequired`), as in the fields of the form.
+                foreach ($this->missingDependentsOf($schema, $processed) as $name) {
+                    try {
+                        $this->processor->process(null, ['validate' => ['required']]);
+                    } catch (Throwable $e) {
+                        $errors[$path . '.' . $name] = [$this->resolveErrorMessage($e)];
+                    }
+                }
+
+                // An object that is an item is closed as the form is, unless
+                // it says `additionalProperties`.
+                if ($schema->getAdditionalProperties() !== false) {
+                    $processed += $sent;
+                }
+            }
+        }
+
+        try {
+            return $this->processor->process($processed, new RuleSet(validate: $set->validate));
+        } catch (Throwable $e) {
+            $errors[$path] = [$this->resolveErrorMessage($e)];
+
+            return is_array($processed) ? $processed : $value;
+        }
+    }
+
+    /**
+     * The properties of an object that is an item that are required because
+     * of `dependentRequired`, and that have no value. A trigger that is `false`
+     * (a checkbox that is not checked) has no value either.
+     *
+     * @param ObjectSchemaInterface $schema The schema of the object.
+     * @param array<array-key, mixed> $object The processed object.
+     * @return list<string> The names of the properties.
+     */
+    private function missingDependentsOf(ObjectSchemaInterface $schema, array $object): array
+    {
+        $missing = [];
+
+        foreach ($schema->getDependentRequired() ?? [] as $trigger => $dependents) {
+            $value = $object[$trigger] ?? null;
+            if (ValueInspector::isBlank($value) || $value === false) {
+                continue;
+            }
+
+            foreach ($dependents as $dependent) {
+                if (ValueInspector::isBlank($object[$dependent] ?? null)) {
+                    $missing[] = $dependent;
+                }
+            }
+        }
+
+        return $missing;
+    }
+
+    /**
+     * The values of a value that have rules: the items of an array, and
+     * the properties of an object that is an item.
+     *
+     * @param PropertySchemaInterface|null $schema The schema of the value.
+     * @param string $pattern The path of its rules.
+     * @param FormRulesInterface $rules The rules of the form, by path.
+     * @return array<string, array{PropertySchemaInterface|null, string}> The
+     * schema and the path of the rules of each value, by key (`*` for the
+     * items).
+     */
+    private function childrenOf(?PropertySchemaInterface $schema, string $pattern, FormRulesInterface $rules): array
+    {
+        $children = [];
+
+        if ($schema instanceof ArraySchemaInterface) {
+            if (isset($rules[$pattern . '.*'])) {
+                $children['*'] = [$schema->getItems(), $pattern . '.*'];
+            }
+        } elseif ($schema instanceof ObjectSchemaInterface && str_contains($pattern, '*')) {
+            foreach ($schema->getProperties() as $name => $property) {
+                if (isset($rules[$pattern . '.' . $name])) {
+                    $children[(string) $name] = [$property, $pattern . '.' . $name];
+                }
+            }
+        }
+
+        return $children;
     }
 
     /**

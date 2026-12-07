@@ -270,7 +270,7 @@ final class FormDataProcessorHtmlInputsTest extends TestCase
         $property = ['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['a', 'b', 'c']]];
 
         $this->assertSame([], $this->process($property, ['field' => ['a', 'c']])->getErrors());
-        $this->assertArrayHasKey('field', $this->process($property, ['field' => ['a', 'x']])->getErrors());
+        $this->assertArrayHasKey('field.1', $this->process($property, ['field' => ['a', 'x']])->getErrors());
     }
 
     public function testAChoiceWithACommaIsOneChoice(): void

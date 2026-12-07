@@ -2,7 +2,8 @@
    This template renders a complete field: label, widget, errors and help text.
    It assumes that the 'field' variable is available and contains field information.
    The widget, label, errors and help variables already contain the rendered HTML for each component.
-   The has_errors variable says whether the field has errors: it is the field that says it, not the HTML of its errors (which is never empty, it has a line break even when there is nothing to show).
+   The has_errors variable says whether the field has errors to render below the widget: it is the field that says it, not the HTML of its errors (which is never empty, it has a line break even when there is nothing to show). The errors of the items that the widget renders next to each item are not among them.
+   The has_help variable says whether the field has a help text: it is the field that says it, not the HTML of its help (which is never empty either).
 #}
 
 {# Determine field kind from widget type. #}
@@ -76,7 +77,7 @@
         {% endif %}
 
         {# Help text for checkboxes #}
-        {% if help %}
+        {% if has_help %}
             <div class="form-text">
                 {{ help|raw }}
             </div>
@@ -153,7 +154,7 @@
             {% endif %}
         {% endif %}
 
-        {% if help %}
+        {% if has_help %}
             <div class="form-text">
                 {{ help|raw }}
             </div>

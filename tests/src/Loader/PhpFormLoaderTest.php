@@ -205,17 +205,20 @@ final class PhpFormLoaderTest extends TestCase
         $this->assertSame('authenticate', $form->getCsrfTokenId());
     }
 
-    #[TestWith(['closure-null', 'null'])]
-    #[TestWith(['closure-string', 'string'])]
-    #[TestWith(['closure-list', 'array'])]
-    #[TestWith(['numeric-key', 'array'])]
-    public function testInvalidDefinitionsIdentifyTheirFileAndType(string $name, string $type): void
+    #[TestWith(['closure-null', '$', 'map, null'])]
+    #[TestWith(['closure-string', '$', 'map, string'])]
+    #[TestWith(['closure-list', '0', 'string key, int'])]
+    #[TestWith(['numeric-key', '123', 'string key, int'])]
+    public function testInvalidDefinitionsIdentifyTheirFileAndType(string $name, string $path, string $type): void
     {
+        $directory = __DIR__ . '/../../fixtures/invalid-definitions';
         $loader = new PhpFormLoader($this->makeFactory());
-        $loader->addPath(__DIR__ . '/../../fixtures/invalid-definitions');
+        $loader->addPath($directory);
 
         $this->expectException(TypeMismatchException::class);
-        $this->expectExceptionMessage($name . '.form.php must be of type map, ' . $type . ' given.');
+        $this->expectExceptionMessage(
+            'The value at "' . $path . '" of ' . realpath($directory) . '/' . $name . '.form.php must be of type ' . $type . ' given.'
+        );
 
         $loader->load($name);
     }

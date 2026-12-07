@@ -217,9 +217,8 @@ final class FormDataProcessorHtmlInputsTest extends TestCase
     {
         $result = $this->process(['type' => 'string'], ['field' => '  ']);
 
-        // The spaces are not an empty text for the processor, only `''` is.
         $this->assertSame([], $result->getErrors());
-        $this->assertSame('', $this->processedField($result));
+        $this->assertNull($this->processedField($result));
 
         $result = $this->process(['type' => 'string'], ['field' => '']);
 

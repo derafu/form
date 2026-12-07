@@ -440,7 +440,7 @@ final class WidgetRenderingTest extends TestCase
         }
 
         $this->expectException(TypeMismatchException::class);
-        $this->expectExceptionMessage('The value at "field[0]" of collection row must be of type map, array given.');
+        $this->expectExceptionMessage('The value at "field[0].123" of collection row must be of type string key, int given.');
 
         $this->row(self::collection(), $control, [], ['data' => ['field' => [$row]]]);
     }

@@ -39,15 +39,15 @@
     "require-dev": {
         "ext-xdebug": "*",
         "friendsofphp/php-cs-fixer": "^3.95",
-        "phpstan/phpstan": "^2.3",
-        "phpunit/phpunit": "^13.4",
-        "symfony/form": "^8.1",
-        "symfony/validator": "^8.1",
-        "symfony/yaml": "^8.1",
-        "nikic/php-parser": "^5.9",
-        "symfony/dependency-injection": "^8.1",
-        "symfony/config": "^8.1",
-        "infection/infection": "^0.35.10"
+        "phpstan/phpstan": "^2.4",
+        "phpunit/phpunit": "^13.5",
+        "symfony/form": "^8.2",
+        "symfony/validator": "^8.2",
+        "symfony/yaml": "^8.2",
+        "nikic/php-parser": "^5.10",
+        "symfony/dependency-injection": "^8.2",
+        "symfony/config": "^8.2",
+        "infection/infection": "^0.35.15"
     },
     "suggest": {
         "symfony/yaml": "Required to use Derafu\\Form\\Loader\\YamlFormLoader for loading form definitions from .form.yaml files, and by Derafu\\Form\\Lint\\FormTranslationAudit to read YAML definitions.",

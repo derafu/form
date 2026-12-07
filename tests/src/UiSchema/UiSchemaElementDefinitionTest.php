@@ -99,7 +99,7 @@ final class UiSchemaElementDefinitionTest extends TestCase
             'scope' => [['scope' => ['a']], 'The key "scope" must be of type string, array given.'],
             'label' => [['label' => true], 'The key "label" must be of type string, bool given.'],
             'options' => [['options' => 'x'], 'The key "options" must be of type map, string given.'],
-            'rule' => [['rule' => ['a']], 'The key "rule" must be of type map, array given.'],
+            'rule' => [['rule' => ['a']], 'The key "rule.0" must be of type string key, int given.'],
         ];
     }
 

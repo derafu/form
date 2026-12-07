@@ -164,14 +164,17 @@ final class JsonFormLoaderTest extends TestCase
         }
     }
 
-    #[TestWith(['numeric-key', 'array'])]
-    public function testInvalidDefinitionsIdentifyTheirFileAndType(string $name, string $type): void
+    #[TestWith(['numeric-key', '123', 'string key, int'])]
+    public function testInvalidDefinitionsIdentifyTheirFileAndType(string $name, string $path, string $type): void
     {
+        $directory = __DIR__ . '/../../fixtures/invalid-definitions';
         $loader = new JsonFormLoader($this->makeFactory());
-        $loader->addPath(__DIR__ . '/../../fixtures/invalid-definitions');
+        $loader->addPath($directory);
 
         $this->expectException(TypeMismatchException::class);
-        $this->expectExceptionMessage($name . '.form.json must be of type map, ' . $type . ' given.');
+        $this->expectExceptionMessage(
+            'The value at "' . $path . '" of ' . realpath($directory) . '/' . $name . '.form.json must be of type ' . $type . ' given.'
+        );
 
         $loader->load($name);
     }

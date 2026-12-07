@@ -132,14 +132,17 @@ final class YamlFormLoaderTest extends TestCase
         $loader->load('bad-data', [], ['name' => 'from-call']);
     }
 
-    #[TestWith(['numeric-key', 'array'])]
-    public function testInvalidDefinitionsIdentifyTheirFileAndType(string $name, string $type): void
+    #[TestWith(['numeric-key', '123', 'string key, int'])]
+    public function testInvalidDefinitionsIdentifyTheirFileAndType(string $name, string $path, string $type): void
     {
+        $directory = __DIR__ . '/../../fixtures/invalid-definitions';
         $loader = new YamlFormLoader($this->makeFactory());
-        $loader->addPath(__DIR__ . '/../../fixtures/invalid-definitions');
+        $loader->addPath($directory);
 
         $this->expectException(TypeMismatchException::class);
-        $this->expectExceptionMessage($name . '.form.yaml must be of type map, ' . $type . ' given.');
+        $this->expectExceptionMessage(
+            'The value at "' . $path . '" of ' . realpath($directory) . '/' . $name . '.form.yaml must be of type ' . $type . ' given.'
+        );
 
         $loader->load($name);
     }

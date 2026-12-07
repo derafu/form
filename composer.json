@@ -56,6 +56,10 @@
     "scripts": {
         "docs": "php tools/phpdocumentor run --config=phpdoc.xml",
         "tests": "XDEBUG_MODE=coverage vendor/bin/phpunit --configuration=phpunit.xml",
+        "examples": [
+            "Composer\\Config::disableProcessTimeout",
+            "php -S 127.0.0.1:8765 tests/examples/server.php"
+        ],
         "infection": "XDEBUG_MODE=coverage vendor/bin/infection --threads=max --no-progress --with-uncovered",
         "phpcs-fix": "vendor/bin/php-cs-fixer fix -v --config=php-cs-fixer.php",
         "phpcs": "vendor/bin/php-cs-fixer fix -v --dry-run --diff --config=php-cs-fixer.php",

@@ -15,6 +15,7 @@ namespace Derafu\TestsForm\Fixture;
 use Composer\InstalledVersions;
 use Derafu\Form\Contract\Captcha\CaptchaProviderInterface;
 use Derafu\Form\Contract\Csrf\CsrfTokenManagerInterface;
+use Derafu\Form\Contract\Processor\FormDataProcessorInterface;
 use Derafu\Form\Contract\Renderer\FormRendererInterface;
 use RuntimeException;
 use Symfony\Component\Config\FileLocator;
@@ -51,6 +52,7 @@ final class FormTestContainer extends ContainerBuilder
             }
         }
         $this->getDefinition(FormRendererInterface::class)->setPublic(true);
+        $this->getDefinition(FormDataProcessorInterface::class)->setPublic(true);
         $this->compile();
         foreach ($services as $id => $service) {
             if ($service !== null) {
@@ -67,5 +69,15 @@ final class FormTestContainer extends ContainerBuilder
         }
 
         return $renderer;
+    }
+
+    public function getFormDataProcessor(): FormDataProcessorInterface
+    {
+        $processor = $this->get(FormDataProcessorInterface::class);
+        if (!$processor instanceof FormDataProcessorInterface) {
+            throw new RuntimeException('The form data processor service has an invalid type.');
+        }
+
+        return $processor;
     }
 }

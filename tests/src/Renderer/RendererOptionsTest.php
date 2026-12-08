@@ -18,9 +18,6 @@ use Derafu\Form\Factory\FormFactory;
 use Derafu\Form\FormDefinition;
 use Derafu\Form\Renderer\Widget\TextareaWidgetRenderer;
 use Derafu\Form\Schema\PropertyDefinition;
-use Derafu\Form\Type\TypeProvider;
-use Derafu\Form\Type\TypeRegistry;
-use Derafu\Form\Type\TypeResolver;
 use Derafu\Form\UiSchema\Group;
 use Derafu\Form\UiSchema\Label;
 use Derafu\Form\UiSchema\UiSchemaElementDefinition;
@@ -52,7 +49,6 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(\Derafu\Form\Renderer\Support\InputActionResolver::class)]
 #[CoversClass(\Derafu\Form\Renderer\FormRenderer::class)]
 #[UsesClass(\Derafu\Form\Abstract\AbstractPropertySchema::class)]
-#[UsesClass(\Derafu\Form\Abstract\AbstractType::class)]
 #[UsesClass(\Derafu\Form\Abstract\AbstractUiSchemaElement::class)]
 #[UsesClass(\Derafu\Form\Data\FormData::class)]
 #[UsesClass(\Derafu\Form\Factory\FormFactory::class)]
@@ -75,27 +71,6 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\Derafu\Form\Schema\IntegerSchema::class)]
 #[UsesClass(\Derafu\Form\Schema\ArraySchema::class)]
 #[UsesClass(\Derafu\Form\Schema\ObjectSchema::class)]
-#[UsesClass(\Derafu\Form\Type\BooleanType::class)]
-#[UsesClass(\Derafu\Form\Type\ChoiceType::class)]
-#[UsesClass(\Derafu\Form\Type\ColorType::class)]
-#[UsesClass(\Derafu\Form\Type\DateType::class)]
-#[UsesClass(\Derafu\Form\Type\DatetimeType::class)]
-#[UsesClass(\Derafu\Form\Type\EmailType::class)]
-#[UsesClass(\Derafu\Form\Type\FloatType::class)]
-#[UsesClass(\Derafu\Form\Type\IntegerType::class)]
-#[UsesClass(\Derafu\Form\Type\Ipv4Type::class)]
-#[UsesClass(\Derafu\Form\Type\Ipv6Type::class)]
-#[UsesClass(\Derafu\Form\Type\MonthType::class)]
-#[UsesClass(\Derafu\Form\Type\TextType::class)]
-#[UsesClass(\Derafu\Form\Type\TextareaType::class)]
-#[UsesClass(\Derafu\Form\Type\TimeType::class)]
-#[UsesClass(\Derafu\Form\Type\TypeProvider::class)]
-#[UsesClass(\Derafu\Form\Type\TypeRegistry::class)]
-#[UsesClass(\Derafu\Form\Type\TypeResolver::class)]
-#[UsesClass(\Derafu\Form\Type\UriType::class)]
-#[UsesClass(\Derafu\Form\Type\UrlType::class)]
-#[UsesClass(\Derafu\Form\Type\UuidType::class)]
-#[UsesClass(\Derafu\Form\Type\WeekType::class)]
 #[UsesClass(\Derafu\Form\UiSchema\Control::class)]
 #[UsesClass(\Derafu\Form\UiSchema\VerticalLayout::class)]
 #[UsesClass(\Derafu\Form\UiSchema\Group::class)]
@@ -108,6 +83,7 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(FormDefinition::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\Support\RequiredField::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Options\FormAttributes::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Schema\SchemaGuesser::class)]
 final class RendererOptionsTest extends TestCase
 {
     /**
@@ -119,7 +95,7 @@ final class RendererOptionsTest extends TestCase
      */
     private function row(array $property, array $control, array $options = []): string
     {
-        $form = (new FormFactory(new TypeResolver(new TypeRegistry(new TypeProvider()))))->create([
+        $form = (new FormFactory())->create([
             'schema' => ['type' => 'object', 'properties' => ['field' => $property + ['type' => 'string']]],
             'uischema' => [
                 'type' => 'VerticalLayout',
@@ -240,7 +216,7 @@ final class RendererOptionsTest extends TestCase
      */
     private function element(UiSchemaElementInterface $element, array $options = []): string
     {
-        $form = (new FormFactory(new TypeResolver(new TypeRegistry(new TypeProvider()))))->create([
+        $form = (new FormFactory())->create([
             'schema' => ['type' => 'object', 'properties' => ['field' => ['type' => 'string']]],
             'uischema' => [
                 'type' => 'VerticalLayout',

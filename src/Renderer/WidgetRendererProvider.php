@@ -14,12 +14,12 @@ namespace Derafu\Form\Renderer;
 
 use Derafu\Form\Contract\Renderer\WidgetRendererProviderInterface;
 use Derafu\Form\Renderer\Widget\CheckboxWidgetRenderer;
+use Derafu\Form\Renderer\Widget\ChipsWidgetRenderer;
 use Derafu\Form\Renderer\Widget\CollectionWidgetRenderer;
 use Derafu\Form\Renderer\Widget\InputWidgetRenderer;
 use Derafu\Form\Renderer\Widget\RadioWidgetRenderer;
 use Derafu\Form\Renderer\Widget\SelectWidgetRenderer;
 use Derafu\Form\Renderer\Widget\SliderWidgetRenderer;
-use Derafu\Form\Renderer\Widget\TagWidgetRenderer;
 use Derafu\Form\Renderer\Widget\TextareaWidgetRenderer;
 
 /**
@@ -61,7 +61,7 @@ final class WidgetRendererProvider implements WidgetRendererProviderInterface
             'select' => new SelectWidgetRenderer(),
             'radio' => new RadioWidgetRenderer(),
             'slider' => new SliderWidgetRenderer(),
-            'tag' => new TagWidgetRenderer(),
+            'chips' => new ChipsWidgetRenderer(),
         ];
     }
 }

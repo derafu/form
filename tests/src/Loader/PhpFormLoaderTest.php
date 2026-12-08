@@ -19,9 +19,6 @@ use Derafu\Form\Factory\FormFactory;
 use Derafu\Form\FormDefinition;
 use Derafu\Form\Loader\PhpFormLoader;
 use Derafu\Form\Schema\PropertyDefinition;
-use Derafu\Form\Type\TypeProvider;
-use Derafu\Form\Type\TypeRegistry;
-use Derafu\Form\Type\TypeResolver;
 use Derafu\Form\UiSchema\UiSchemaElementDefinition;
 use Derafu\Value\Exception\TypeMismatchException;
 use InvalidArgumentException;
@@ -40,7 +37,6 @@ use RuntimeException;
 #[UsesClass(\Derafu\Form\Options\FormOptions::class)]
 #[UsesClass(\Derafu\Form\Rules\FormRules::class)]
 #[UsesClass(\Derafu\Form\Abstract\AbstractPropertySchema::class)]
-#[UsesClass(\Derafu\Form\Abstract\AbstractType::class)]
 #[UsesClass(\Derafu\Form\Abstract\AbstractUiSchemaElement::class)]
 #[UsesClass(\Derafu\Form\Factory\FormUiSchemaFactory::class)]
 #[UsesClass(\Derafu\Form\Factory\PropertySchemaFactory::class)]
@@ -49,33 +45,13 @@ use RuntimeException;
 #[UsesTrait(\Derafu\Form\Schema\ObjectSchemaTrait::class)]
 #[UsesClass(\Derafu\Form\Schema\StringSchema::class)]
 #[UsesClass(\Derafu\Form\Schema\IntegerSchema::class)]
-#[UsesClass(\Derafu\Form\Type\TypeProvider::class)]
-#[UsesClass(\Derafu\Form\Type\TypeRegistry::class)]
-#[UsesClass(\Derafu\Form\Type\TypeResolver::class)]
-#[UsesClass(\Derafu\Form\Type\BooleanType::class)]
-#[UsesClass(\Derafu\Form\Type\ChoiceType::class)]
-#[UsesClass(\Derafu\Form\Type\ColorType::class)]
-#[UsesClass(\Derafu\Form\Type\DateType::class)]
-#[UsesClass(\Derafu\Form\Type\DatetimeType::class)]
-#[UsesClass(\Derafu\Form\Type\EmailType::class)]
-#[UsesClass(\Derafu\Form\Type\FloatType::class)]
-#[UsesClass(\Derafu\Form\Type\IntegerType::class)]
-#[UsesClass(\Derafu\Form\Type\Ipv4Type::class)]
-#[UsesClass(\Derafu\Form\Type\Ipv6Type::class)]
-#[UsesClass(\Derafu\Form\Type\MonthType::class)]
-#[UsesClass(\Derafu\Form\Type\TextType::class)]
-#[UsesClass(\Derafu\Form\Type\TextareaType::class)]
-#[UsesClass(\Derafu\Form\Type\TimeType::class)]
-#[UsesClass(\Derafu\Form\Type\UriType::class)]
-#[UsesClass(\Derafu\Form\Type\UrlType::class)]
-#[UsesClass(\Derafu\Form\Type\UuidType::class)]
-#[UsesClass(\Derafu\Form\Type\WeekType::class)]
 #[UsesClass(\Derafu\Form\UiSchema\Control::class)]
 #[UsesClass(\Derafu\Form\UiSchema\VerticalLayout::class)]
 #[UsesClass(PropertyDefinition::class)]
 #[UsesClass(UiSchemaElementDefinition::class)]
 #[UsesClass(ChoicesShorthand::class)]
 #[UsesClass(FormDefinition::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Schema\SchemaGuesser::class)]
 final class PhpFormLoaderTest extends TestCase
 {
     private const FIXTURES = __DIR__ . '/../../fixtures/forms';
@@ -237,7 +213,7 @@ final class PhpFormLoaderTest extends TestCase
 
     private function makeFactory(): FormFactoryInterface
     {
-        return new FormFactory(new TypeResolver(new TypeRegistry(new TypeProvider())));
+        return new FormFactory();
     }
 
     public function testAFileThatIsNotADefinitionThrows(): void

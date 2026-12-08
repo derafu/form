@@ -16,9 +16,6 @@ use Derafu\Form\Abstract\AbstractFileFormLoader;
 use Derafu\Form\Factory\FormFactory;
 use Derafu\Form\Loader\PhpFormLoader;
 use Derafu\Form\Loader\YamlFormLoader;
-use Derafu\Form\Type\TypeProvider;
-use Derafu\Form\Type\TypeRegistry;
-use Derafu\Form\Type\TypeResolver;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -34,28 +31,6 @@ use Symfony\Component\Yaml\Exception\ParseException;
  * they search, and what they keep of the definition when they set the id of the
  * CSRF token.
  */
-#[UsesClass(\Derafu\Form\Abstract\AbstractType::class)]
-#[UsesClass(\Derafu\Form\Type\BooleanType::class)]
-#[UsesClass(\Derafu\Form\Type\ChoiceType::class)]
-#[UsesClass(\Derafu\Form\Type\ColorType::class)]
-#[UsesClass(\Derafu\Form\Type\DateType::class)]
-#[UsesClass(\Derafu\Form\Type\DatetimeType::class)]
-#[UsesClass(\Derafu\Form\Type\EmailType::class)]
-#[UsesClass(\Derafu\Form\Type\FloatType::class)]
-#[UsesClass(\Derafu\Form\Type\IntegerType::class)]
-#[UsesClass(\Derafu\Form\Type\Ipv4Type::class)]
-#[UsesClass(\Derafu\Form\Type\Ipv6Type::class)]
-#[UsesClass(\Derafu\Form\Type\MonthType::class)]
-#[UsesClass(\Derafu\Form\Type\TextType::class)]
-#[UsesClass(\Derafu\Form\Type\TextareaType::class)]
-#[UsesClass(\Derafu\Form\Type\TimeType::class)]
-#[UsesClass(\Derafu\Form\Type\TypeProvider::class)]
-#[UsesClass(\Derafu\Form\Type\TypeRegistry::class)]
-#[UsesClass(\Derafu\Form\Type\TypeResolver::class)]
-#[UsesClass(\Derafu\Form\Type\UriType::class)]
-#[UsesClass(\Derafu\Form\Type\UrlType::class)]
-#[UsesClass(\Derafu\Form\Type\UuidType::class)]
-#[UsesClass(\Derafu\Form\Type\WeekType::class)]
 #[UsesClass(\Derafu\Form\Abstract\AbstractPropertySchema::class)]
 #[UsesClass(\Derafu\Form\Abstract\AbstractUiSchemaElement::class)]
 #[UsesClass(\Derafu\Form\Factory\ChoicesShorthand::class)]
@@ -81,6 +56,7 @@ use Symfony\Component\Yaml\Exception\ParseException;
 #[CoversClass(PhpFormLoader::class)]
 #[CoversClass(YamlFormLoader::class)]
 #[UsesClass(FormFactory::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Schema\SchemaGuesser::class)]
 final class FileFormLoaderTest extends TestCase
 {
     private const FIXTURES = __DIR__ . '/../../fixtures/forms';
@@ -103,7 +79,7 @@ final class FileFormLoaderTest extends TestCase
 
     private function factory(): FormFactory
     {
-        return new FormFactory(new TypeResolver(new TypeRegistry(new TypeProvider())));
+        return new FormFactory();
     }
 
     #[Test]

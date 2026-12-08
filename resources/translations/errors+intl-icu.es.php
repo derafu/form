@@ -87,9 +87,7 @@ return [
     'Invalid PCRE pattern in rule condition: "{pattern}": {error}' =>
         'Patrón PCRE inválido en la condición de la regla: "{pattern}": {error}',
 
-    // Types.
-    "Type ''{type}'' not found in registry. Available types: {types}." =>
-        "El tipo ''{type}'' no se encontró en el registro. Tipos disponibles: {types}.",
+    // Schema guesser.
     'Cannot guess type for value of type {type}.' =>
         'No se puede deducir el tipo de un valor de tipo {type}.',
 
@@ -138,10 +136,10 @@ return [
         'La opción "renderer" en SelectWidgetRenderer debe ser una instancia de FormRendererInterface.',
     'The "renderer" option in SliderWidgetRenderer must be an instance of FormRendererInterface.' =>
         'La opción "renderer" en SliderWidgetRenderer debe ser una instancia de FormRendererInterface.',
-    'The "renderer" option in TagWidgetRenderer must be an instance of FormRendererInterface.' =>
-        'La opción "renderer" en TagWidgetRenderer debe ser una instancia de FormRendererInterface.',
-    'TagWidgetRenderer requires an ArraySchemaInterface property.' =>
-        'TagWidgetRenderer requiere una propiedad ArraySchemaInterface.',
+    'The "renderer" option in ChipsWidgetRenderer must be an instance of FormRendererInterface.' =>
+        'La opción "renderer" en ChipsWidgetRenderer debe ser una instancia de FormRendererInterface.',
+    'ChipsWidgetRenderer requires an ArraySchemaInterface property.' =>
+        'ChipsWidgetRenderer requiere una propiedad ArraySchemaInterface.',
     'The "renderer" option in TextareaWidgetRenderer must be an instance of FormRendererInterface.' =>
         'La opción "renderer" en TextareaWidgetRenderer debe ser una instancia de FormRendererInterface.',
     'FormRules does not support offsetSet(). Use fill() to populate resolved rules.' =>

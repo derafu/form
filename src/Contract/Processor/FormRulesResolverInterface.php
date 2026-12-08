@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Derafu\Form\Contract\Processor;
 
 use Derafu\Form\Contract\FormInterface;
+use Derafu\Form\Contract\Schema\PropertySchemaInterface;
 
 /**
  * Resolves the complete, merged processing rules for every field in a form.
@@ -45,4 +46,16 @@ interface FormRulesResolverInterface
      * @param FormInterface $form The form whose rules should be resolved.
      */
     public function resolve(FormInterface $form): void;
+
+    /**
+     * Maps the schema of a property to the rules that process its value.
+     *
+     * The rules are the ones that come from the schema only: `required` comes
+     * from the object that has the property, and the control and the `rules`
+     * section of a form add others (see resolve()).
+     *
+     * @param PropertySchemaInterface $property The schema of the property.
+     * @return array{transform?: list<string>, sanitize?: list<string>, cast?: string, validate?: list<string>} The rules, by category.
+     */
+    public function mapSchemaToRules(PropertySchemaInterface $property): array;
 }

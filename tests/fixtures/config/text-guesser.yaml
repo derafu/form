@@ -1,0 +1,8 @@
+imports:
+    - { resource: services.yaml }
+
+services:
+    Derafu\Form\Contract\Schema\SchemaGuesserInterface:
+        class: Derafu\Form\Schema\SchemaGuesser
+        arguments:
+            $candidates: []

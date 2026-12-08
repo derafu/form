@@ -15,9 +15,10 @@ namespace Derafu\Form\Factory;
 use Derafu\Array\ArrayReader;
 use Derafu\Form\Contract\Factory\FormFactoryInterface;
 use Derafu\Form\Contract\FormInterface;
-use Derafu\Form\Contract\Type\TypeResolverInterface;
+use Derafu\Form\Contract\Schema\SchemaGuesserInterface;
 use Derafu\Form\Form;
 use Derafu\Form\FormDefinition;
+use Derafu\Form\Schema\SchemaGuesser;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException as InvalidArgumentException;
 use Derafu\Value\ValueType;
 
@@ -34,12 +35,13 @@ final class FormFactory implements FormFactoryInterface
     /**
      * Constructor.
      *
-     * @param TypeResolverInterface $typeResolver The type resolver.
+     * @param SchemaGuesserInterface $schemaGuesser Guesses the schema of each
+     * value of the data when the definition has no schema.
      * @param ChoicesShorthand $choicesShorthand Promotes the choices of the
      * controls to the schema.
      */
     public function __construct(
-        private readonly TypeResolverInterface $typeResolver,
+        private readonly SchemaGuesserInterface $schemaGuesser = new SchemaGuesser(),
         private readonly ChoicesShorthand $choicesShorthand = new ChoicesShorthand()
     ) {
     }
@@ -109,18 +111,19 @@ final class FormFactory implements FormFactoryInterface
     /**
      * Creates a schema definition based on the provided data.
      *
-     * Automatically detects types, formats, and validation rules based on the
-     * values in the data.
+     * The schema of each property is the one that the schema guesser gives for
+     * its value.
      *
      * @param array<string, mixed> $data The data to create a schema from
      * @return array<string, mixed> The generated schema definition
+     * @throws InvalidArgumentException If the schema of a value cannot be guessed.
      */
     private function createSchemaDefinitionFromData(array $data): array
     {
         $properties = [];
 
         foreach ($data as $name => $value) {
-            $properties[$name] = $this->typeResolver->guess($value)->getJsonSchema();
+            $properties[$name] = $this->schemaGuesser->guess($value);
         }
 
         return [

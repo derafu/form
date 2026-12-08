@@ -17,7 +17,7 @@ declare(strict_types=1);
  * `composer examples` and open http://127.0.0.1:8765.
  *
  * - `/`: the list of the examples.
- * - `/{code}`: an example (`/tags`). A form that is sent is processed, and the
+ * - `/{code}`: an example (`/chips`). A form that is sent is processed, and the
  *   page shows it again with its errors, and the processed data.
  * - `/js/{file}`: the scripts of the package.
  * - `/api/playground/form/{code}`: the data that the cascade example asks for.
@@ -30,9 +30,6 @@ use Derafu\Form\Contract\FormInterface;
 use Derafu\Form\Contract\Processor\ProcessResultInterface;
 use Derafu\Form\Contract\Renderer\FormRendererInterface;
 use Derafu\Form\Factory\FormFactory;
-use Derafu\Form\Type\TypeProvider;
-use Derafu\Form\Type\TypeRegistry;
-use Derafu\Form\Type\TypeResolver;
 use Derafu\TestsForm\Fixture\FormTestContainer;
 
 $root = dirname(__DIR__, 2);
@@ -64,7 +61,7 @@ if (preg_match('#^/js/([a-z-]+\.js)$#', $path, $matches) === 1) {
         : $send(404, 'text/plain; charset=utf-8', 'Script not found.');
 }
 
-Example::setFormFactory(new FormFactory(new TypeResolver(new TypeRegistry(new TypeProvider()))));
+Example::setFormFactory(new FormFactory());
 
 /**
  * The example of a code, or a 404 when there is none.
@@ -236,7 +233,7 @@ $cdn = 'https://cdn.jsdelivr.net/npm';
 </main>
 <script type="module">
     import { CollectionWidget } from '/js/collection-widget.js';
-    import { TagInput } from '/js/tag-input.js';
+    import { ChipsInput } from '/js/chips-input.js';
     import { UiSchemaRules } from '/js/ui-schema-rules.js';
     import { UiSchemaCascade } from '/js/ui-schema-cascade.js';
     import { InvalidReveal } from '/js/invalid-reveal.js';
@@ -245,10 +242,10 @@ $cdn = 'https://cdn.jsdelivr.net/npm';
 
     // The buttons that the server draws call them.
     window.CollectionWidget = CollectionWidget;
-    window.TagInput = TagInput;
+    window.ChipsInput = ChipsInput;
 
     CollectionWidget.init();
-    TagInput.init();
+    ChipsInput.init();
     UiSchemaRules.init();
     UiSchemaCascade.init();
     InvalidReveal.init();

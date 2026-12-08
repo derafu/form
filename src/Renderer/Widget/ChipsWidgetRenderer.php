@@ -22,14 +22,14 @@ use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException as I
 use Derafu\Value\ValueType;
 
 /**
- * Renderer for a field of tags: a list of texts that is written in one input.
+ * Renderer for a field of chips: a list of texts that is written in one input.
  *
- * Each tag is a chip with a hidden input (`name[]`), and the text that is
+ * Each text is a chip with a hidden input (`name[]`), and the text that is
  * being written is in an input without a name: the script of the widget
- * (`tag-input.js`) turns what is written into chips. Each chip shows the
+ * (`chips-input.js`) turns what is written into chips. Each chip shows the
  * errors of its item.
  */
-final class TagWidgetRenderer implements WidgetRendererInterface
+final class ChipsWidgetRenderer implements WidgetRendererInterface
 {
     /**
      * {@inheritDoc}
@@ -41,34 +41,34 @@ final class TagWidgetRenderer implements WidgetRendererInterface
         $formRenderer = $options['renderer'] ?? null;
         if (!$formRenderer instanceof FormRendererInterface) {
             throw new InvalidArgumentException(
-                'The "renderer" option in TagWidgetRenderer must be an instance of FormRendererInterface.'
+                'The "renderer" option in ChipsWidgetRenderer must be an instance of FormRendererInterface.'
             );
         }
 
         $property = $field->getProperty();
         if (!$property instanceof ArraySchemaInterface) {
             throw new InvalidArgumentException(
-                'TagWidgetRenderer requires an ArraySchemaInterface property.'
+                'ChipsWidgetRenderer requires an ArraySchemaInterface property.'
             );
         }
 
         $reader = ArrayReader::fromArray($options);
         $name = $field->getName();
 
-        // The tags are the items of the value, in their positions: the
+        // The chips are the items of the value, in their positions: the
         // errors of each item are in its position too.
         $value = $options['value'] ?? $field->getData();
-        $tags = [];
-        foreach (is_array($value) ? array_values($value) : [] as $index => $tag) {
-            $tags[] = [
-                'value' => is_scalar($tag) ? (string) $tag : (string) json_encode($tag),
+        $chips = [];
+        foreach (is_array($value) ? array_values($value) : [] as $index => $item) {
+            $chips[] = [
+                'value' => is_scalar($item) ? (string) $item : (string) json_encode($item),
                 'errors' => $field->getItemErrors()[$index] ?? [],
             ];
         }
 
-        // The input where the tags are written. It is required while there is
-        // no tag (the script keeps it so).
-        $widgetClass = 'derafu-form-tag-input border-0 flex-grow-1';
+        // The input where the texts are written. It is required while there
+        // is no chip (the script keeps it so).
+        $widgetClass = 'derafu-form-chips-input border-0 flex-grow-1';
         $extraClass = $reader->getString('widget_class');
         if ($extraClass !== null) {
             $widgetClass .= ' ' . $extraClass;
@@ -80,7 +80,7 @@ final class TagWidgetRenderer implements WidgetRendererInterface
             'autocomplete' => 'off',
         ];
         $isNativeRequired = RequiredField::isNative($field, $options);
-        if ($isNativeRequired && $tags === []) {
+        if ($isNativeRequired && $chips === []) {
             $attrs['required'] = 'required';
         } elseif (RequiredField::isAnnounced($field)) {
             $attrs['aria-required'] = 'true';
@@ -91,11 +91,11 @@ final class TagWidgetRenderer implements WidgetRendererInterface
         }
         $attrs = array_merge($attrs, $reader->getMapOf('attr', ValueType::scalar()) ?? []);
 
-        return $formRenderer->getRenderer()->render('form/widget/tag', [
+        return $formRenderer->getRenderer()->render('form/widget/chips', [
             'field' => $field,
             'options' => $options,
             'name' => $name,
-            'tags' => $tags,
+            'chips' => $chips,
             'attrs' => $attrs,
             'has_errors' => !$field->isValid(),
             'is_required' => $isNativeRequired,

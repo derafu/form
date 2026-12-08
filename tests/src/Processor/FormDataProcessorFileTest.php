@@ -18,7 +18,6 @@ use Derafu\DataProcessor\RuleParser;
 use Derafu\DataProcessor\RuleRegistry;
 use Derafu\DataProcessor\RuleResolver;
 use Derafu\Form\Abstract\AbstractPropertySchema;
-use Derafu\Form\Abstract\AbstractType;
 use Derafu\Form\Abstract\AbstractUiSchemaElement;
 use Derafu\Form\Contract\Processor\FormDataProcessorInterface;
 use Derafu\Form\Contract\Processor\ProcessResultInterface;
@@ -39,28 +38,6 @@ use Derafu\Form\Schema\FormSchema;
 use Derafu\Form\Schema\ObjectSchemaTrait;
 use Derafu\Form\Schema\PropertyDefinition;
 use Derafu\Form\Schema\StringSchema;
-use Derafu\Form\Type\BooleanType;
-use Derafu\Form\Type\ChoiceType;
-use Derafu\Form\Type\ColorType;
-use Derafu\Form\Type\DatetimeType;
-use Derafu\Form\Type\DateType;
-use Derafu\Form\Type\EmailType;
-use Derafu\Form\Type\FileType;
-use Derafu\Form\Type\FloatType;
-use Derafu\Form\Type\IntegerType;
-use Derafu\Form\Type\Ipv4Type;
-use Derafu\Form\Type\Ipv6Type;
-use Derafu\Form\Type\MonthType;
-use Derafu\Form\Type\TextareaType;
-use Derafu\Form\Type\TextType;
-use Derafu\Form\Type\TimeType;
-use Derafu\Form\Type\TypeProvider;
-use Derafu\Form\Type\TypeRegistry;
-use Derafu\Form\Type\TypeResolver;
-use Derafu\Form\Type\UriType;
-use Derafu\Form\Type\UrlType;
-use Derafu\Form\Type\UuidType;
-use Derafu\Form\Type\WeekType;
 use Derafu\Form\UiSchema\Control;
 use Derafu\Form\UiSchema\UiSchemaElementDefinition;
 use Derafu\Form\UiSchema\VerticalLayout;
@@ -85,7 +62,6 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(FormRulesResolver::class)]
 #[CoversClass(FormRules::class)]
 #[CoversClass(AbstractPropertySchema::class)]
-#[CoversClass(AbstractType::class)]
 #[CoversClass(AbstractUiSchemaElement::class)]
 #[CoversClass(FormFactory::class)]
 #[CoversClass(FormUiSchemaFactory::class)]
@@ -97,28 +73,6 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(FormSchema::class)]
 #[CoversTrait(ObjectSchemaTrait::class)]
 #[CoversClass(StringSchema::class)]
-#[CoversClass(BooleanType::class)]
-#[CoversClass(ChoiceType::class)]
-#[CoversClass(ColorType::class)]
-#[CoversClass(DateType::class)]
-#[CoversClass(DatetimeType::class)]
-#[CoversClass(EmailType::class)]
-#[CoversClass(FileType::class)]
-#[CoversClass(FloatType::class)]
-#[CoversClass(IntegerType::class)]
-#[CoversClass(Ipv4Type::class)]
-#[CoversClass(Ipv6Type::class)]
-#[CoversClass(MonthType::class)]
-#[CoversClass(TextType::class)]
-#[CoversClass(TextareaType::class)]
-#[CoversClass(TimeType::class)]
-#[CoversClass(TypeProvider::class)]
-#[CoversClass(TypeRegistry::class)]
-#[CoversClass(TypeResolver::class)]
-#[CoversClass(UriType::class)]
-#[CoversClass(UrlType::class)]
-#[CoversClass(UuidType::class)]
-#[CoversClass(WeekType::class)]
 #[CoversClass(Control::class)]
 #[CoversClass(VerticalLayout::class)]
 #[CoversClass(WidgetFactory::class)]
@@ -129,6 +83,7 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(FormDefinition::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Options\FormAttributes::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Data\FieldPath::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Schema\SchemaGuesser::class)]
 final class FormDataProcessorFileTest extends TestCase
 {
     private FormDataProcessorInterface $processor;
@@ -146,9 +101,7 @@ final class FormDataProcessorFileTest extends TestCase
         (new DefaultRuleRegistrar())->register($dataProcessorRegistry);
         $dataProcessor = new Processor(new RuleResolver($dataProcessorRegistry), new RuleParser());
         $this->processor = new FormDataProcessor(new FormRulesResolver(), $dataProcessor);
-        $this->formFactory = new FormFactory(
-            new TypeResolver(new TypeRegistry(new TypeProvider()))
-        );
+        $this->formFactory = new FormFactory();
 
         $this->tempDir = sys_get_temp_dir() . '/derafu_form_file_test_' . uniqid();
         mkdir($this->tempDir);

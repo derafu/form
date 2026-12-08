@@ -15,9 +15,9 @@ namespace Derafu\TestsForm\Renderer;
 use Derafu\Form\Data\FormData;
 use Derafu\Form\Form;
 use Derafu\Form\Renderer\FormRenderer;
+use Derafu\Form\Renderer\Widget\ChipsWidgetRenderer;
 use Derafu\Form\Renderer\Widget\CollectionWidgetRenderer;
 use Derafu\Form\Renderer\Widget\InputWidgetRenderer;
-use Derafu\Form\Renderer\Widget\TagWidgetRenderer;
 use Derafu\TestsForm\Fixture\FormTestContainer;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
@@ -27,12 +27,12 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * The errors of the items of a field: the widgets that render them next to
- * each item (a field of tags in each tag, a collection in each row) show them
+ * each item (a field of chips in each chip, a collection in each row) show them
  * there, and the others show them with the errors of the field.
  */
 #[CoversClass(Form::class)]
 #[CoversClass(FormRenderer::class)]
-#[CoversClass(TagWidgetRenderer::class)]
+#[CoversClass(ChipsWidgetRenderer::class)]
 #[CoversClass(CollectionWidgetRenderer::class)]
 #[UsesClass(\Derafu\Form\Renderer\Widget\CheckboxWidgetRenderer::class)]
 #[UsesClass(\Derafu\Form\Schema\ArraySchema::class)]
@@ -119,17 +119,17 @@ final class ItemErrorsRenderingTest extends TestCase
     }
 
     #[Test]
-    public function aFieldOfTagsShowsTheErrorsOfEachTagInTheTag(): void
+    public function aFieldOfChipsShowsTheErrorsOfEachChipInTheChip(): void
     {
         $html = $this->row(
             ['type' => 'array', 'items' => ['type' => 'string']],
-            ['type' => 'tag'],
+            ['type' => 'chips'],
             ['php', 'x'],
             ['field.1' => ['Too short.', 'Not a word.']]
         );
 
-        $this->assertMatchesRegularExpression('#text-bg-secondary">\s*<span class="derafu-form-tag-text">php</span>#', $html);
-        $this->assertMatchesRegularExpression('#text-bg-danger" title="Too short. Not a word.">\s*<span class="derafu-form-tag-text">x</span>#', $html);
+        $this->assertMatchesRegularExpression('#text-bg-secondary">\s*<span class="derafu-form-chip-text">php</span>#', $html);
+        $this->assertMatchesRegularExpression('#text-bg-danger" title="Too short. Not a word.">\s*<span class="derafu-form-chip-text">x</span>#', $html);
         $this->assertMatchesRegularExpression('#<li>[^<]*<i [^>]*></i> <strong>x</strong>: Too short.</li>\s*<li>[^<]*<i [^>]*></i> <strong>x</strong>: Not a word.</li>#', $html);
         $this->assertStringContainsString('gap-1 is-invalid"', $html);
         $this->assertSame([], $this->errorBlocks($html));
@@ -137,26 +137,26 @@ final class ItemErrorsRenderingTest extends TestCase
     }
 
     #[Test]
-    public function aFieldOfTagsWithoutErrorsHasNoMarksOfErrors(): void
+    public function aFieldOfChipsWithoutErrorsHasNoMarksOfErrors(): void
     {
         $html = $this->row(
             ['type' => 'array', 'items' => ['type' => 'string']],
-            ['type' => 'tag'],
+            ['type' => 'chips'],
             ['php'],
             []
         );
 
         $this->assertStringNotContainsString('text-bg-danger', $html);
-        $this->assertStringNotContainsString('derafu-form-tag-errors', $html);
+        $this->assertStringNotContainsString('derafu-form-chips-errors', $html);
         $this->assertStringNotContainsString('is-invalid', $html);
     }
 
     #[Test]
-    public function aFieldOfTagsShowsItsOwnErrorsBelowTheWidget(): void
+    public function aFieldOfChipsShowsItsOwnErrorsBelowTheWidget(): void
     {
         $html = $this->row(
             ['type' => 'array', 'items' => ['type' => 'string']],
-            ['type' => 'tag'],
+            ['type' => 'chips'],
             ['php', 'x'],
             ['field' => ['Too many tags.'], 'field.1' => ['Too short.']]
         );

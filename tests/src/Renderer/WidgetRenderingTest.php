@@ -17,9 +17,6 @@ use Derafu\Form\Factory\FormFactory;
 use Derafu\Form\FormDefinition;
 use Derafu\Form\Renderer\Widget\TextareaWidgetRenderer;
 use Derafu\Form\Schema\PropertyDefinition;
-use Derafu\Form\Type\TypeProvider;
-use Derafu\Form\Type\TypeRegistry;
-use Derafu\Form\Type\TypeResolver;
 use Derafu\Form\UiSchema\Control;
 use Derafu\Form\UiSchema\UiSchemaElementDefinition;
 use Derafu\TestsForm\Fixture\FormTestContainer;
@@ -53,7 +50,6 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(\Derafu\Form\Renderer\Support\InputActionResolver::class)]
 #[CoversClass(\Derafu\Form\Renderer\FormRenderer::class)]
 #[UsesClass(\Derafu\Form\Abstract\AbstractPropertySchema::class)]
-#[UsesClass(\Derafu\Form\Abstract\AbstractType::class)]
 #[UsesClass(\Derafu\Form\Abstract\AbstractUiSchemaElement::class)]
 #[UsesClass(\Derafu\Form\Data\FormData::class)]
 #[UsesClass(\Derafu\Form\Factory\FormFactory::class)]
@@ -77,27 +73,6 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\Derafu\Form\Schema\NumberSchema::class)]
 #[UsesClass(\Derafu\Form\Schema\ArraySchema::class)]
 #[UsesClass(\Derafu\Form\Schema\ObjectSchema::class)]
-#[UsesClass(\Derafu\Form\Type\BooleanType::class)]
-#[UsesClass(\Derafu\Form\Type\ChoiceType::class)]
-#[UsesClass(\Derafu\Form\Type\ColorType::class)]
-#[UsesClass(\Derafu\Form\Type\DateType::class)]
-#[UsesClass(\Derafu\Form\Type\DatetimeType::class)]
-#[UsesClass(\Derafu\Form\Type\EmailType::class)]
-#[UsesClass(\Derafu\Form\Type\FloatType::class)]
-#[UsesClass(\Derafu\Form\Type\IntegerType::class)]
-#[UsesClass(\Derafu\Form\Type\Ipv4Type::class)]
-#[UsesClass(\Derafu\Form\Type\Ipv6Type::class)]
-#[UsesClass(\Derafu\Form\Type\MonthType::class)]
-#[UsesClass(\Derafu\Form\Type\TextType::class)]
-#[UsesClass(\Derafu\Form\Type\TextareaType::class)]
-#[UsesClass(\Derafu\Form\Type\TimeType::class)]
-#[UsesClass(\Derafu\Form\Type\TypeProvider::class)]
-#[UsesClass(\Derafu\Form\Type\TypeRegistry::class)]
-#[UsesClass(\Derafu\Form\Type\TypeResolver::class)]
-#[UsesClass(\Derafu\Form\Type\UriType::class)]
-#[UsesClass(\Derafu\Form\Type\UrlType::class)]
-#[UsesClass(\Derafu\Form\Type\UuidType::class)]
-#[UsesClass(\Derafu\Form\Type\WeekType::class)]
 #[UsesClass(\Derafu\Form\UiSchema\Control::class)]
 #[UsesClass(\Derafu\Form\UiSchema\VerticalLayout::class)]
 #[UsesClass(\Derafu\Form\UiSchema\Group::class)]
@@ -120,6 +95,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(\Derafu\Form\Renderer\Support\RequiredField::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Schema\BooleanSchema::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Data\FieldPath::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Schema\SchemaGuesser::class)]
 final class WidgetRenderingTest extends TestCase
 {
     /**
@@ -150,7 +126,7 @@ final class WidgetRenderingTest extends TestCase
                 'elements' => [['type' => 'Control', 'scope' => '#/properties/field'] + $control],
             ],
         ], $form);
-        $form = (new FormFactory(new TypeResolver(new TypeRegistry(new TypeProvider()))))->create($definition);
+        $form = (new FormFactory())->create($definition);
 
         $field = $form->getField('field');
         $this->assertNotNull($field);
@@ -285,6 +261,29 @@ final class WidgetRenderingTest extends TestCase
         $this->assertStringContainsString('multiple="multiple"', $html);
     }
 
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function optionTypeProvider(): array
+    {
+        return [
+            'telephone' => ['telephone', 'tel'],
+            'duration' => ['duration', 'text'],
+            'masked' => ['masked', 'text'],
+            'regex' => ['regex', 'text'],
+            'type of input' => ['search', 'search'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('optionTypeProvider')]
+    public function shouldRenderTheOptionTypeOfTheControlWithATypeOfInput(string $optionType, string $inputType): void
+    {
+        $html = $this->row([], ['options' => ['type' => $optionType]]);
+
+        $this->assertMatchesRegularExpression('/<input[^>]* type="' . $inputType . '"/', $html);
+    }
+
     #[Test]
     public function shouldRenderATextareaWithItsStateAndThePattern(): void
     {
@@ -323,7 +322,7 @@ final class WidgetRenderingTest extends TestCase
             'data' => ['kind' => 'no'],
             'options' => ['csrf_protection' => false],
         ];
-        $form = (new FormFactory(new TypeResolver(new TypeRegistry(new TypeProvider()))))->create($definition);
+        $form = (new FormFactory())->create($definition);
 
         $html = (new FormTestContainer())->getFormRenderer()->render($form);
 
@@ -333,7 +332,7 @@ final class WidgetRenderingTest extends TestCase
     #[Test]
     public function shouldFailToRenderAControlThatIsNotAFieldOfTheForm(): void
     {
-        $form = (new FormFactory(new TypeResolver(new TypeRegistry(new TypeProvider()))))->create([
+        $form = (new FormFactory())->create([
             'schema' => ['type' => 'object', 'properties' => ['field' => ['type' => 'string']]],
             'uischema' => ['type' => 'VerticalLayout', 'elements' => []],
         ]);
@@ -349,7 +348,7 @@ final class WidgetRenderingTest extends TestCase
      */
     private function layout(array $uischema, array $options = []): string
     {
-        $form = (new FormFactory(new TypeResolver(new TypeRegistry(new TypeProvider()))))->create([
+        $form = (new FormFactory())->create([
             'schema' => ['type' => 'object', 'properties' => ['a' => ['type' => 'string'], 'b' => ['type' => 'string']]],
             'uischema' => $uischema,
             'options' => ['csrf_protection' => false],
@@ -448,7 +447,7 @@ final class WidgetRenderingTest extends TestCase
     #[Test]
     public function shouldNotRenderACollectionWithoutTheRendererOrOfAnotherTypeOfProperty(): void
     {
-        $form = (new FormFactory(new TypeResolver(new TypeRegistry(new TypeProvider()))))->create([
+        $form = (new FormFactory())->create([
             'schema' => ['type' => 'object', 'properties' => ['field' => ['type' => 'string']]],
             'uischema' => [
                 'type' => 'VerticalLayout',
@@ -619,7 +618,7 @@ final class WidgetRenderingTest extends TestCase
             'data' => ['kind' => $kind],
             'options' => ['csrf_protection' => false],
         ];
-        $factory = new FormFactory(new TypeResolver(new TypeRegistry(new TypeProvider())));
+        $factory = new FormFactory();
 
         $hidden = html_entity_decode((new FormTestContainer())->getFormRenderer()->render($factory->create($definition('no'))));
         $this->assertMatchesRegularExpression('/<input[^>]*name="field"[^>]*disabled/', $hidden);
@@ -633,7 +632,7 @@ final class WidgetRenderingTest extends TestCase
     public function shouldRenderAWidgetAndALabelThatAreAloneAsTheFormSays(): void
     {
         foreach ([[[], true, false], [['native_required' => false, 'hide_required_asterisk' => true], false, true]] as [$options, $native, $hidden]) {
-            $form = (new FormFactory(new TypeResolver(new TypeRegistry(new TypeProvider()))))->create([
+            $form = (new FormFactory())->create([
                 'schema' => ['type' => 'object', 'required' => ['field'], 'properties' => ['field' => ['type' => 'string']]],
                 'uischema' => ['type' => 'VerticalLayout', 'elements' => [['type' => 'Control', 'scope' => '#/properties/field']]],
                 'options' => ['csrf_protection' => false] + $options,
@@ -763,7 +762,7 @@ final class WidgetRenderingTest extends TestCase
     #[Test]
     public function shouldRenderTheFieldsThatWereNotRenderedWhenTheFormEnds(): void
     {
-        $form = (new FormFactory(new TypeResolver(new TypeRegistry(new TypeProvider()))))->create([
+        $form = (new FormFactory())->create([
             'schema' => ['type' => 'object', 'properties' => ['a' => ['type' => 'string'], 'b' => ['type' => 'string']]],
             'uischema' => [
                 'type' => 'VerticalLayout',
@@ -792,7 +791,7 @@ final class WidgetRenderingTest extends TestCase
     #[Test]
     public function shouldNotRenderTheRestWhenTheEndOfTheFormSaysNot(): void
     {
-        $form = (new FormFactory(new TypeResolver(new TypeRegistry(new TypeProvider()))))->create([
+        $form = (new FormFactory())->create([
             'schema' => ['type' => 'object', 'properties' => ['a' => ['type' => 'string']]],
             'uischema' => ['type' => 'VerticalLayout', 'elements' => [['type' => 'Control', 'scope' => '#/properties/a']]],
             'options' => ['csrf_protection' => false],
@@ -808,7 +807,7 @@ final class WidgetRenderingTest extends TestCase
     #[Test]
     public function shouldRenderTheFieldsOfAnObjectWithTheNameOfPhpAndAnAsteriskByTheListOfTheirObject(): void
     {
-        $form = (new FormFactory(new TypeResolver(new TypeRegistry(new TypeProvider()))))->create([
+        $form = (new FormFactory())->create([
             'schema' => [
                 'type' => 'object',
                 'required' => ['contact'],

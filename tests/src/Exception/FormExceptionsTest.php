@@ -39,8 +39,7 @@ use Derafu\Form\Renderer\Widget\SliderWidgetRenderer;
 use Derafu\Form\Renderer\Widget\TextareaWidgetRenderer;
 use Derafu\Form\Renderer\WidgetRendererRegistry;
 use Derafu\Form\Rules\FormRules;
-use Derafu\Form\Type\TypeRegistry;
-use Derafu\Form\Type\TypeResolver;
+use Derafu\Form\Schema\SchemaGuesser;
 use Derafu\Form\UiSchema\Categorization;
 use Derafu\Form\UiSchema\Control;
 use Derafu\Form\UiSchema\Group;
@@ -64,11 +63,10 @@ use Throwable;
  * translatable, and say what they said before.
  */
 #[CoversClass(UiSchemaRule::class)]
+#[CoversClass(SchemaGuesser::class)]
 #[CoversClass(UiSchemaCondition::class)]
 #[CoversClass(UiSchemaCompositeCondition::class)]
 #[CoversClass(Control::class)]
-#[CoversClass(TypeRegistry::class)]
-#[CoversClass(TypeResolver::class)]
 #[CoversClass(FormUiSchemaFactory::class)]
 #[CoversClass(UiSchemaElementFactory::class)]
 #[CoversClass(ElementRendererRegistry::class)]
@@ -122,8 +120,7 @@ final class FormExceptionsTest extends TestCase
             'composite without type' => [fn () => UiSchemaCompositeCondition::fromArray([]), 'A UiSchemaCompositeCondition definition requires a "type" key.'],
             'composite without conditions' => [fn () => UiSchemaCompositeCondition::fromArray(['type' => 'AND']), 'A UiSchemaCompositeCondition definition requires a non-empty "conditions" array.'],
             'control with a bad scope' => [fn () => (new Control(['type' => 'Control', 'scope' => '#/bad']))->getPropertyPath(), 'Invalid scope format: #/bad. Expected format: #/properties/path/to/property'],
-            'type not in the registry' => [fn () => (new TypeRegistry())->get('missing'), "Type 'missing' not found in registry. Available types: ."],
-            'type that can not be guessed' => [fn () => (new TypeResolver(new TypeRegistry()))->guess(STDIN), 'Cannot guess type for value of type resource (stream).'],
+            'type that can not be guessed' => [fn () => (new SchemaGuesser())->guess(STDIN), 'Cannot guess type for value of type resource (stream).'],
             'ui schema type' => [fn () => FormUiSchemaFactory::create(['type' => 'Nope']), 'Invalid UI schema type: Nope. Valid types are: '],
             'ui schema element type' => [fn () => UiSchemaElementFactory::create(['type' => 'Nope']), 'Invalid UI schema element type: Nope. Valid types are: '],
             'no element renderers' => [fn () => (new ElementRendererRegistry())->getRenderer('Control'), 'No renderers registered for form elements.'],

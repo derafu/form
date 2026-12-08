@@ -13,9 +13,6 @@ declare(strict_types=1);
 namespace Derafu\TestsForm\Factory;
 
 use Derafu\Form\Factory\FormFactory;
-use Derafu\Form\Type\TypeProvider;
-use Derafu\Form\Type\TypeRegistry;
-use Derafu\Form\Type\TypeResolver;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
@@ -28,7 +25,6 @@ use PHPUnit\Framework\TestCase;
  * property.
  */
 #[UsesClass(\Derafu\Form\Abstract\AbstractPropertySchema::class)]
-#[UsesClass(\Derafu\Form\Abstract\AbstractType::class)]
 #[UsesClass(\Derafu\Form\Abstract\AbstractUiSchemaElement::class)]
 #[UsesClass(\Derafu\Form\Data\FormData::class)]
 #[UsesClass(\Derafu\Form\Factory\ChoicesShorthand::class)]
@@ -45,36 +41,17 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\Derafu\Form\Schema\Pattern::class)]
 #[UsesClass(\Derafu\Form\Schema\PropertyDefinition::class)]
 #[UsesClass(\Derafu\Form\Schema\StringSchema::class)]
-#[UsesClass(\Derafu\Form\Type\BooleanType::class)]
-#[UsesClass(\Derafu\Form\Type\ChoiceType::class)]
-#[UsesClass(\Derafu\Form\Type\ColorType::class)]
-#[UsesClass(\Derafu\Form\Type\DateType::class)]
-#[UsesClass(\Derafu\Form\Type\DatetimeType::class)]
-#[UsesClass(\Derafu\Form\Type\EmailType::class)]
-#[UsesClass(\Derafu\Form\Type\FloatType::class)]
-#[UsesClass(\Derafu\Form\Type\IntegerType::class)]
-#[UsesClass(\Derafu\Form\Type\Ipv4Type::class)]
-#[UsesClass(\Derafu\Form\Type\Ipv6Type::class)]
-#[UsesClass(\Derafu\Form\Type\MonthType::class)]
-#[UsesClass(\Derafu\Form\Type\TextType::class)]
-#[UsesClass(\Derafu\Form\Type\TextareaType::class)]
-#[UsesClass(\Derafu\Form\Type\TimeType::class)]
-#[UsesClass(\Derafu\Form\Type\TypeProvider::class)]
-#[UsesClass(\Derafu\Form\Type\TypeRegistry::class)]
-#[UsesClass(\Derafu\Form\Type\TypeResolver::class)]
-#[UsesClass(\Derafu\Form\Type\UriType::class)]
-#[UsesClass(\Derafu\Form\Type\UrlType::class)]
-#[UsesClass(\Derafu\Form\Type\UuidType::class)]
-#[UsesClass(\Derafu\Form\Type\WeekType::class)]
 #[UsesClass(\Derafu\Form\UiSchema\Control::class)]
 #[UsesClass(\Derafu\Form\UiSchema\UiSchemaElementDefinition::class)]
 #[UsesClass(\Derafu\Form\UiSchema\VerticalLayout::class)]
 #[CoversClass(FormFactory::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Schema\SchemaGuesser::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Processor\FormRulesResolver::class)]
 final class FormFactoryGenerationTest extends TestCase
 {
     private function factory(): FormFactory
     {
-        return new FormFactory(new TypeResolver(new TypeRegistry(new TypeProvider())));
+        return new FormFactory();
     }
 
     #[Test]

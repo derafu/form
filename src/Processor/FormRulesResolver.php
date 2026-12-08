@@ -60,16 +60,9 @@ final class FormRulesResolver implements FormRulesResolverInterface
     }
 
     /**
-     * Maps a property schema object to Derafu Data Processor rules.
+     * {@inheritDoc}
      *
-     * This is a pure function — it depends only on the property object and has
-     * no side effects. Exposed as a public method for direct use and unit testing.
-     *
-     * Note: 'required' is not derived here. It lives on the parent ObjectSchema
-     * and is injected at the form level by resolveFormToRules().
-     *
-     * @param PropertySchemaInterface $property The JSON Schema property object.
-     * @return array{transform?: list<string>, sanitize?: list<string>, cast?: string, validate?: list<string>} The Data Processor rules array (cast, sanitize, transform, validate).
+     * @return array{transform?: list<string>, sanitize?: list<string>, cast?: string, validate?: list<string>}
      */
     public function mapSchemaToRules(PropertySchemaInterface $property): array
     {

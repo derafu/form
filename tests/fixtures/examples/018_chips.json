@@ -1,10 +1,10 @@
 {
     "meta": {
-        "name": "Tags",
-        "description": "Fields of tags: a list of texts that are written in one input, each one shown as a chip. Covers a simple field, a field with a maximum of tags that can not be repeated, a required field, and the errors of each tag.",
+        "name": "Chips",
+        "description": "Fields of chips: a list of texts that are written in one input, each one shown as a chip. Covers a simple field, a field with a maximum of chips that can not be repeated, a required field, and the errors of each chip.",
         "tags": [
             "array",
-            "tag"
+            "chips"
         ]
     },
     "form": {
@@ -49,7 +49,7 @@
                     "type": "Control",
                     "scope": "#/properties/tags",
                     "options": {
-                        "type": "tag",
+                        "type": "chips",
                         "placeholder": "e.g. php"
                     }
                 },
@@ -57,14 +57,14 @@
                     "type": "Control",
                     "scope": "#/properties/keywords",
                     "options": {
-                        "type": "tag"
+                        "type": "chips"
                     }
                 },
                 {
                     "type": "Control",
                     "scope": "#/properties/topics",
                     "options": {
-                        "type": "tag"
+                        "type": "chips"
                     }
                 }
             ]

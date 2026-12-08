@@ -41,6 +41,17 @@ final class InputWidgetRenderer implements WidgetRendererInterface
     private const DATE_TYPES = ['date', 'datetime-local', 'time', 'month', 'week'];
 
     /**
+     * The values of the option `type` of a control that are not a type of
+     * input, with the type of input that writes them.
+     */
+    private const OPTION_TYPES = [
+        'telephone' => 'tel',
+        'duration' => 'text',
+        'masked' => 'text',
+        'regex' => 'text',
+    ];
+
+    /**
      * Constructor.
      *
      * @param string $type The type of input to render.
@@ -76,9 +87,10 @@ final class InputWidgetRenderer implements WidgetRendererInterface
         $hasErrors = !$field->isValid();
 
         // Determine the type of input to render.
+        $optionType = $reader->getString('type');
         $type = isset($customAttrs['type'])
             ? (string) $customAttrs['type']
-            : ($reader->getString('type') ?? $this->type);
+            : ($optionType !== null ? (self::OPTION_TYPES[$optionType] ?? $optionType) : $this->type);
 
         // Prepare CSS classes.
         $widgetClass = 'form-control';

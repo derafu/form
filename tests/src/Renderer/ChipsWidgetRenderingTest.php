@@ -14,7 +14,7 @@ namespace Derafu\TestsForm\Renderer;
 
 use Derafu\Form\Form;
 use Derafu\Form\Renderer\FormRenderer;
-use Derafu\Form\Renderer\Widget\TagWidgetRenderer;
+use Derafu\Form\Renderer\Widget\ChipsWidgetRenderer;
 use Derafu\TestsForm\Fixture\FormTestContainer;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -24,12 +24,12 @@ use PHPUnit\Framework\Attributes\UsesTrait;
 use PHPUnit\Framework\TestCase;
 
 /**
- * A field of tags: the input where the tags are written, which asks for a
- * value only while there is no tag.
+ * A field of chips: the input where the texts are written, which asks for a
+ * value only while there is no chip.
  */
 #[UsesClass(Form::class)]
 #[UsesClass(FormRenderer::class)]
-#[CoversClass(TagWidgetRenderer::class)]
+#[CoversClass(ChipsWidgetRenderer::class)]
 #[UsesClass(\Derafu\Form\Renderer\Widget\InputWidgetRenderer::class)]
 #[UsesClass(\Derafu\Form\Schema\ArraySchema::class)]
 #[UsesClass(\Derafu\Form\Schema\IntegerSchema::class)]
@@ -69,10 +69,10 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\Derafu\Form\UiSchema\VerticalLayout::class)]
 #[UsesClass(\Derafu\Form\Widget\Widget::class)]
 #[UsesClass(\Derafu\Form\Widget\WidgetFactory::class)]
-final class TagWidgetRenderingTest extends TestCase
+final class ChipsWidgetRenderingTest extends TestCase
 {
     /**
-     * Draws the widget of the field `tags`, a field of tags.
+     * Draws the widget of the field `tags`, a field of chips.
      *
      * @param array<string, mixed> $form
      * @param array<string, mixed> $options
@@ -102,25 +102,25 @@ final class TagWidgetRenderingTest extends TestCase
             ],
             'uischema' => [
                 'type' => 'VerticalLayout',
-                'elements' => [['type' => 'Control', 'scope' => '#/properties/tags', 'options' => ['type' => 'tag']]],
+                'elements' => [['type' => 'Control', 'scope' => '#/properties/tags', 'options' => ['type' => 'chips']]],
             ],
         ]);
     }
 
     /**
-     * The tag of the input where the tags are written.
+     * The tag of the input where the texts are written.
      */
     private function input(string $html): string
     {
         if (preg_match('#<input type="text"[^>]*>#', $html, $matches) !== 1) {
-            $this->fail('The widget has no input where the tags are written.');
+            $this->fail('The widget has no input where the texts are written.');
         }
 
         return html_entity_decode($matches[0]);
     }
 
     #[Test]
-    public function aRequiredFieldWithoutTagsAsksTheBrowserForATag(): void
+    public function aRequiredFieldWithoutChipsAsksTheBrowserForAChip(): void
     {
         $html = $this->widget(true, null);
 
@@ -130,7 +130,7 @@ final class TagWidgetRenderingTest extends TestCase
     }
 
     #[Test]
-    public function aRequiredFieldWithTagsOnlyAnnouncesThatItIsRequired(): void
+    public function aRequiredFieldWithChipsOnlyAnnouncesThatItIsRequired(): void
     {
         $html = $this->widget(true, ['php']);
 
@@ -163,7 +163,7 @@ final class TagWidgetRenderingTest extends TestCase
     {
         $html = $this->widget(false, null, [], ['widget_class' => 'my-tags']);
 
-        $this->assertStringContainsString(' class="derafu-form-tag-input border-0 flex-grow-1 my-tags"', $this->input($html));
+        $this->assertStringContainsString(' class="derafu-form-chips-input border-0 flex-grow-1 my-tags"', $this->input($html));
     }
 
     #[Test]
@@ -173,9 +173,9 @@ final class TagWidgetRenderingTest extends TestCase
         $this->assertNotNull($field);
 
         $this->expectException(TranslatableInvalidArgumentException::class);
-        $this->expectExceptionMessage('The "renderer" option in TagWidgetRenderer must be an instance of FormRendererInterface.');
+        $this->expectExceptionMessage('The "renderer" option in ChipsWidgetRenderer must be an instance of FormRendererInterface.');
 
-        (new TagWidgetRenderer())->render($field);
+        (new ChipsWidgetRenderer())->render($field);
     }
 
     #[Test]
@@ -188,8 +188,8 @@ final class TagWidgetRenderingTest extends TestCase
         $this->assertNotNull($field);
 
         $this->expectException(TranslatableInvalidArgumentException::class);
-        $this->expectExceptionMessage('TagWidgetRenderer requires an ArraySchemaInterface property.');
+        $this->expectExceptionMessage('ChipsWidgetRenderer requires an ArraySchemaInterface property.');
 
-        (new TagWidgetRenderer())->render($field, ['renderer' => (new FormTestContainer())->getFormRenderer()]);
+        (new ChipsWidgetRenderer())->render($field, ['renderer' => (new FormTestContainer())->getFormRenderer()]);
     }
 }

@@ -33,7 +33,7 @@ interface WidgetInterface
 
     /**
      * Checks if the widget renders the errors of the items of its value next
-     * to each item (a collection in each row, a field of tags in each tag).
+     * to each item (a collection in each row, a field of chips in each chip).
      *
      * @return bool True if the widget renders them, false if they are rendered
      * with the errors of the field.

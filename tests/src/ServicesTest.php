@@ -18,14 +18,12 @@ use Derafu\Form\Contract\FormFieldInterface;
 use Derafu\Form\Contract\Processor\FormDataProcessorInterface;
 use Derafu\Form\Contract\Processor\FormRulesResolverInterface;
 use Derafu\Form\Contract\Renderer\FormRendererInterface;
-use Derafu\Form\Contract\Type\TypeRegistryInterface;
-use Derafu\Form\Contract\Type\TypeResolverInterface;
+use Derafu\Form\Contract\Schema\SchemaGuesserInterface;
 use Derafu\Form\Factory\TranslatingFormFactory;
 use Derafu\Form\Renderer\FormExtensionProvider;
 use Derafu\Form\Renderer\FormTwigExtension;
 use Derafu\Form\Renderer\Support\InputActionResolver;
 use Derafu\Form\Translation\FormTranslationResourceProvider;
-use Derafu\Form\Type\IntegerType;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
@@ -97,20 +95,20 @@ final class ServicesTest extends TestCase
         self::assertInstanceOf(FormRendererInterface::class, $container->get(FormRendererInterface::class));
     }
 
-    public function testConfiguredTypeServicesCanResolveRegisteredTypes(): void
+    public function testTheConfiguredSchemaGuesserGuessesTheTextFormats(): void
     {
         $container = $this->loadContainer();
         $this->compile($container);
-        $registry = $this->service($container, TypeRegistryInterface::class);
-        $resolver = $this->service($container, TypeResolverInterface::class);
 
-        self::assertInstanceOf(IntegerType::class, $registry->get(IntegerType::class));
-        self::assertSame($registry->get(IntegerType::class), $resolver->guess(12));
+        self::assertSame(
+            ['type' => 'string', 'format' => 'email'],
+            $this->service($container, SchemaGuesserInterface::class)->guess('ada@example.com')
+        );
     }
 
-    public function testTheConfiguredTypeProviderAffectsInferenceRenderingAndProcessing(): void
+    public function testTheConfiguredSchemaGuesserAffectsInferenceRenderingAndProcessing(): void
     {
-        $container = $this->loadContainer('text-types.yaml');
+        $container = $this->loadContainer('text-guesser.yaml');
         $this->compile($container);
         $form = $this->service($container, FormFactoryInterface::class)->create([
             'data' => ['contact' => 'ada@example.com'],

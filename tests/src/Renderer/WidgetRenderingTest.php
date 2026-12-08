@@ -198,8 +198,8 @@ final class WidgetRenderingTest extends TestCase
             true
         );
 
-        $this->assertStringContainsString('class="form-slider is-invalid extra"', $html);
-        $this->assertStringContainsString('class="slider-group is-invalid"', $html);
+        $this->assertStringContainsString('class="form-range is-invalid extra"', $html);
+        $this->assertStringContainsString('class="slider-group mb-3 is-invalid"', $html);
 
         $this->assertStringContainsString('min="10"', $html);
         $this->assertStringContainsString('max="20"', $html);
@@ -216,8 +216,8 @@ final class WidgetRenderingTest extends TestCase
         $this->assertStringContainsString('max="8"', $html);
         $this->assertStringContainsString('step="2"', $html);
         $this->assertStringContainsString('value="[1]"', $html);
-        $this->assertStringContainsString('class="form-slider"', $html);
-        $this->assertStringContainsString('class="slider-group"', $html);
+        $this->assertStringContainsString('class="form-range"', $html);
+        $this->assertStringContainsString('class="slider-group mb-3"', $html);
     }
 
     #[Test]
@@ -1056,7 +1056,7 @@ final class WidgetRenderingTest extends TestCase
     }
 
     #[Test]
-    public function shouldShowTheValueOfASliderWithItsUnitAndItsLabel(): void
+    public function shouldShowTheValueOfASliderForItsScriptWithItsUnitAndItsLabel(): void
     {
         $html = $this->row(
             ['type' => 'integer'],
@@ -1064,8 +1064,10 @@ final class WidgetRenderingTest extends TestCase
             ['value' => 30, 'unit' => 'km', 'label' => 'Distance']
         );
 
-        $this->assertMatchesRegularExpression('~<div class="slider-value">\s*<span>30</span>\s*km\s*</div>~', $html);
-        $this->assertMatchesRegularExpression('~<label class="form-label" for="field_field">\s*Distance\s*</label>~', $html);
+        // The value says which slider it shows, so that range-input.js keeps it up to date.
+        $this->assertMatchesRegularExpression('~<div class="slider-value[^"]*">\s*<span data-range-value-for="field_field">30</span>\s*km\s*</div>~', $html);
+        $this->assertMatchesRegularExpression('~<input[^>]* id="field_field"[^>]*>~', $html);
+        $this->assertMatchesRegularExpression('~<label class="form-label[^"]*" for="field_field">\s*Distance\s*</label>~', $html);
     }
 
     #[Test]
@@ -1087,10 +1089,10 @@ final class WidgetRenderingTest extends TestCase
     public function shouldShowTheValueOfASliderUnlessTheOptionHidesIt(): void
     {
         $shown = $this->row(['type' => 'integer'], ['options' => ['widget' => 'slider']], ['value' => 30]);
-        $this->assertStringContainsString('<div class="slider-value">', $shown);
+        $this->assertStringContainsString('data-range-value-for="field_field"', $shown);
 
         $hidden = $this->row(['type' => 'integer'], ['options' => ['widget' => 'slider']], ['value' => 30, 'show_value' => false]);
-        $this->assertStringNotContainsString('slider-value">', $hidden);
+        $this->assertStringNotContainsString('data-range-value-for', $hidden);
     }
 
     /**

@@ -61,7 +61,7 @@ final class SliderWidgetRenderer implements WidgetRendererInterface
         $hasErrors = !$field->isValid();
 
         // Determine the CSS class of the widget.
-        $widgetClass = 'form-slider';
+        $widgetClass = 'form-range';
         if ($hasErrors) {
             $widgetClass .= ' is-invalid';
         }

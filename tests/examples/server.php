@@ -218,22 +218,44 @@ $cdn = 'https://cdn.jsdelivr.net/npm';
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= $e($title) ?></title>
+    <script>
+        // The color mode of the page: the one chosen below, or the one of the system.
+        (() => {
+            const chosen = localStorage.getItem('derafu-form-examples-mode') ?? 'auto';
+            const dark = chosen === 'dark' || (chosen === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+            document.documentElement.dataset.bsTheme = dark ? 'dark' : 'light';
+        })();
+    </script>
     <link rel="stylesheet" href="<?= $cdn ?>/bootstrap@5.3.8/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
-    <link rel="stylesheet" href="<?= $cdn ?>/summernote@0.9.0/dist/summernote-lite.min.css">
+    <link rel="stylesheet" href="<?= $cdn ?>/summernote@0.9.0/dist/summernote-bs5.min.css">
     <link rel="stylesheet" href="<?= $cdn ?>/jsoneditor@10/dist/jsoneditor.min.css">
     <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
     <script src="<?= $cdn ?>/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="<?= $cdn ?>/summernote@0.9.0/dist/summernote-lite.min.js"></script>
+    <script src="<?= $cdn ?>/summernote@0.9.0/dist/summernote-bs5.min.js"></script>
     <script src="<?= $cdn ?>/jsoneditor@10/dist/jsoneditor.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/notyf/3.10.0/notyf.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/notyf/3.10.0/notyf.min.js"></script>
+    <!-- The actions of the inputs (show, generate and copy) call FormFields and UI of derafu-js. -->
+    <script src="<?= $cdn ?>/derafu-js@0.1.4/src/utils.js"></script>
+    <script src="<?= $cdn ?>/derafu-js@0.1.4/src/ui.js"></script>
+    <script src="<?= $cdn ?>/derafu-js@0.1.4/src/form/fields.js"></script>
 </head>
 <body>
 <main class="container my-4">
+<div class="d-flex justify-content-end mb-2">
+    <select id="color-mode" class="form-select form-select-sm w-auto" aria-label="Color mode">
+        <option value="auto">Mode of the system</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+    </select>
+</div>
 <?= $body ?>
 </main>
 <script type="module">
     import { CollectionWidget } from '/js/collection-widget.js';
     import { ChipsInput } from '/js/chips-input.js';
+    import { RangeInput } from '/js/range-input.js';
     import { UiSchemaRules } from '/js/ui-schema-rules.js';
     import { UiSchemaCascade } from '/js/ui-schema-cascade.js';
     import { InvalidReveal } from '/js/invalid-reveal.js';
@@ -246,6 +268,14 @@ $cdn = 'https://cdn.jsdelivr.net/npm';
 
     CollectionWidget.init();
     ChipsInput.init();
+    RangeInput.init();
+
+    const mode = document.getElementById('color-mode');
+    mode.value = localStorage.getItem('derafu-form-examples-mode') ?? 'auto';
+    mode.addEventListener('change', () => {
+        localStorage.setItem('derafu-form-examples-mode', mode.value);
+        location.reload();
+    });
     UiSchemaRules.init();
     UiSchemaCascade.init();
     InvalidReveal.init();

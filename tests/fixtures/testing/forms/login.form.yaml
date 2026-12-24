@@ -1,0 +1,7 @@
+# Shown by the project and processed by something else (a firewall).
+schema:
+  type: object
+  properties:
+    email:
+      type: string
+  required: [email]

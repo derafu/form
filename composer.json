@@ -51,7 +51,8 @@
     },
     "suggest": {
         "symfony/yaml": "Required to use Derafu\\Form\\Loader\\YamlFormLoader for loading form definitions from .form.yaml files, and by Derafu\\Form\\Lint\\FormTranslationAudit to read YAML definitions.",
-        "nikic/php-parser": "Required by the tests of the messages of the package (Derafu\\Translation\\Lint reads the code), and by Derafu\\Form\\Lint\\FormTranslationAudit (reads PHP form definitions)."
+        "nikic/php-parser": "Required by the tests of the messages of the package (Derafu\\Translation\\Lint reads the code), and by Derafu\\Form\\Lint\\FormTranslationAudit (reads PHP form definitions).",
+        "phpunit/phpunit": "To check with Derafu\\Form\\Testing that the tests of a project send every form and break every rule of its fields (PHPUnit 13.5 or later)."
     },
     "scripts": {
         "docs": "php tools/phpdocumentor run --config=phpdoc.xml",
@@ -60,7 +61,10 @@
             "Composer\\Config::disableProcessTimeout",
             "php -S 127.0.0.1:8765 tests/examples/server.php"
         ],
-        "infection": "XDEBUG_MODE=coverage vendor/bin/infection --threads=max --no-progress --with-uncovered",
+        "infection": [
+            "Composer\\Config::disableProcessTimeout",
+            "XDEBUG_MODE=coverage vendor/bin/infection --threads=max --no-progress --with-uncovered"
+        ],
         "phpcs-fix": "vendor/bin/php-cs-fixer fix -v --config=php-cs-fixer.php",
         "phpcs": "vendor/bin/php-cs-fixer fix -v --dry-run --diff --config=php-cs-fixer.php",
         "phpstan": "vendor/bin/phpstan analyse --configuration=phpstan.neon --memory-limit=1G",

@@ -154,4 +154,28 @@ return [
         'El archivo "{file}" no existe.',
     'The file "{file}" is not a form definition (YAML, JSON or PHP).' =>
         'El archivo "{file}" no es una definición de formulario (YAML, JSON o PHP).',
+
+    // Testing.
+    'The extension of the forms needs the parameter "forms" with the directories of the definitions.' =>
+        'La extensión de los formularios necesita el parámetro "forms" con los directorios de las definiciones.',
+    'The directory of forms "{directory}" does not exist.' =>
+        'El directorio de formularios "{directory}" no existe.',
+    'The form "{form}" that is processed elsewhere is not in the directories of forms.' =>
+        'El formulario "{form}" que se procesa en otra parte no está en los directorios de formularios.',
+    'The record of forms must be an array, {type} given.' =>
+        'El registro de formularios debe ser un arreglo, se recibió {type}.',
+    'The key "{key}" of the record of forms must be a list.' =>
+        'La clave "{key}" del registro de formularios debe ser una lista.',
+    'The key "{key}" of the record of forms has a value that is not valid.' =>
+        'La clave "{key}" del registro de formularios tiene un valor que no es válido.',
+    'The record of forms "{file}" can not be written.' =>
+        'No se puede escribir el registro de formularios "{file}".',
+    'The record of forms "{file}" can not be read.' =>
+        'No se puede leer el registro de formularios "{file}".',
+    'The record of forms "{file}" is not valid JSON: {error}' =>
+        'El registro de formularios "{file}" no es un JSON válido: {error}',
+    'The directory of the records of forms "{directory}" can not be created.' =>
+        'No se puede crear el directorio de los registros de formularios "{directory}".',
+    'The configuration of PHPUnit "{file}" can not be read.' =>
+        'No se puede leer la configuración de PHPUnit "{file}".',
 ];

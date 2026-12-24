@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A project whose tests are the ones of OneFormSent, each in a separate process. -->
+<phpunit
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:noNamespaceSchemaLocation="../../../../vendor/phpunit/phpunit/phpunit.xsd"
+    bootstrap="../../../../vendor/autoload.php"
+    cacheDirectory="../../../../var/cache/phpunit-forms-project"
+    colors="false"
+    processIsolation="true"
+>
+    <testsuites>
+        <testsuite name="project">
+            <file>../../../src/Testing/Fixture/OneFormSent.php</file>
+        </testsuite>
+        <testsuite name="other">
+            <file>../../../src/Testing/Fixture/OtherTests.php</file>
+        </testsuite>
+    </testsuites>
+    <extensions>
+        <bootstrap class="Derafu\Form\Testing\FormSubmissionsExtension">
+            <parameter name="forms" value="../forms"/>
+            <parameter name="processed_elsewhere" value="login"/>
+        </bootstrap>
+    </extensions>
+</phpunit>

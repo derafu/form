@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A selection of tests: the groups "unit" and "api", without the group "slow". -->
+<phpunit>
+    <groups>
+        <include>
+            <group>unit</group>
+            <group>api</group>
+            <group></group>
+        </include>
+        <exclude>
+            <group>slow</group>
+            <group>api</group>
+        </exclude>
+    </groups>
+</phpunit>

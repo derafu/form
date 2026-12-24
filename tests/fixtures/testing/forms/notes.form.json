@@ -1,0 +1,9 @@
+{
+    "schema": {
+        "type": "object",
+        "properties": {
+            "note": {"type": "string"}
+        }
+    },
+    "options": {"csrf_protection": false}
+}

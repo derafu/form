@@ -16,11 +16,12 @@ use Derafu\Form\Testing\FormSubmissions;
 use Derafu\Form\Testing\FormSubmissionsExtension;
 use Derafu\Translation\Exception\Core\TranslatableRuntimeException as RuntimeException;
 use Exception;
+use PHPUnit\Event\Code\ClassMethod;
 use PHPUnit\Event\Code\TestMethodBuilder;
 use PHPUnit\Event\Code\ThrowableBuilder;
 use PHPUnit\Event\CollectingDispatcher;
 use PHPUnit\Event\DirectDispatcher;
-use PHPUnit\Event\Subscriber;
+use PHPUnit\Event\Event;
 use PHPUnit\Event\Telemetry\CpuTime;
 use PHPUnit\Event\Telemetry\Duration;
 use PHPUnit\Event\Telemetry\Info;
@@ -30,14 +31,19 @@ use PHPUnit\Event\Telemetry\SystemCpuTimeMeter;
 use PHPUnit\Event\Telemetry\SystemGarbageCollectorStatusProvider;
 use PHPUnit\Event\Telemetry\SystemMemoryMeter;
 use PHPUnit\Event\Telemetry\SystemStopWatch;
+use PHPUnit\Event\Test\AfterLastTestMethodErrored;
+use PHPUnit\Event\Test\AfterLastTestMethodFailed;
+use PHPUnit\Event\Test\BeforeFirstTestMethodErrored;
+use PHPUnit\Event\Test\BeforeFirstTestMethodFailed;
 use PHPUnit\Event\Test\DeprecationTriggered;
 use PHPUnit\Event\Test\DeprecationTriggeredSubscriber;
 use PHPUnit\Event\Test\Errored;
-use PHPUnit\Event\Test\ErroredSubscriber;
 use PHPUnit\Event\Test\Failed;
-use PHPUnit\Event\Test\FailedSubscriber;
+use PHPUnit\Event\Test\Passed;
+use PHPUnit\Event\Test\PhpunitErrorTriggered;
+use PHPUnit\Event\TestRunner\ExecutionAborted;
 use PHPUnit\Event\TestRunner\ExecutionFinished;
-use PHPUnit\Event\TestRunner\ExecutionFinishedSubscriber;
+use PHPUnit\Event\Tracer\Tracer;
 use PHPUnit\Event\TypeMap;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -77,11 +83,11 @@ final class FormSubmissionsExtensionSeparateProcessTest extends TestCase
     #[RunInSeparateProcess]
     public function testChecksOnlyTheRunsOfTheWholeSuite(string $project, array $arguments, bool $whole): void
     {
-        $subscribers = FormSubmissionsExtension::subscribers($this->configuration($project, $arguments), $this->parameters());
+        $tracer = FormSubmissionsExtension::tracer($this->configuration($project, $arguments), $this->parameters());
         $records = getenv('DERAFU_FORM_SUBMISSIONS_RECORDS');
         $permissions = is_string($records) ? fileperms($records) & 0o777 : null;
 
-        $this->assertSame($whole ? 3 : 0, count($subscribers));
+        $this->assertSame($whole, $tracer !== null);
         $this->assertSame($whole ? 0o700 : null, $permissions);
     }
 
@@ -115,46 +121,55 @@ final class FormSubmissionsExtensionSeparateProcessTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessageMatches('/^The directory of the records of forms ".+\\/var\\/tmp\\/[0-9]+-[0-9a-f]{16}\\/[0-9a-f]{16}\\/missing\\/temp\\/derafu-form-submissions-[0-9a-f]{16}" can not be created\\.$/');
 
-        $this->subscribers();
+        $this->tracer();
     }
 
+    /**
+     * @param class-string<Event> $event
+     */
+    #[DataProvider('provideFailures')]
     #[RunInSeparateProcess]
-    public function testAFailedTestIsAFailureOfTheRun(): void
+    public function testAnEventThatFailsOrStopsTheRunIsAFailureOfTheRun(string $event): void
     {
-        foreach ($this->subscribers() as $subscriber) {
-            if ($subscriber instanceof FailedSubscriber) {
-                $subscriber->notify(new Failed($this->info(), TestMethodBuilder::fromTestCase($this), ThrowableBuilder::from(new Exception('x')), null));
-            }
-        }
+        $this->tracer()->trace($this->failures()[$event]);
 
         $this->assertTrue(FormSubmissions::hasFailures());
     }
 
-    #[RunInSeparateProcess]
-    public function testAnErroredTestIsAFailureOfTheRun(): void
+    /**
+     * @return array<string, array{class-string<Event>}>
+     */
+    public static function provideFailures(): array
     {
-        foreach ($this->subscribers() as $subscriber) {
-            if ($subscriber instanceof ErroredSubscriber) {
-                $subscriber->notify(new Errored($this->info(), TestMethodBuilder::fromTestCase($this), ThrowableBuilder::from(new Exception('x'))));
-            }
-        }
+        return [
+            'a test failed' => [Failed::class],
+            'a test errored' => [Errored::class],
+            'the setup of a class failed' => [BeforeFirstTestMethodFailed::class],
+            'the setup of a class errored' => [BeforeFirstTestMethodErrored::class],
+            'the teardown of a class failed' => [AfterLastTestMethodFailed::class],
+            'the teardown of a class errored' => [AfterLastTestMethodErrored::class],
+            'phpunit could not run a test' => [PhpunitErrorTriggered::class],
+            'the run stopped' => [ExecutionAborted::class],
+        ];
+    }
 
-        $this->assertTrue(FormSubmissions::hasFailures());
+    #[RunInSeparateProcess]
+    public function testATestThatPassedIsNotAFailureOfTheRun(): void
+    {
+        $this->tracer()->trace(new Passed(self::info(), TestMethodBuilder::fromTestCase($this)));
+
+        $this->assertFalse(FormSubmissions::hasFailures());
     }
 
     #[RunInSeparateProcess]
     public function testTheEndOfTheRunJoinsTheRecordsOfTheChildProcesses(): void
     {
-        $subscribers = $this->subscribers();
+        $tracer = $this->tracer();
         $records = (string) getenv('DERAFU_FORM_SUBMISSIONS_RECORDS');
         file_put_contents($records . '/1.json', '{"sent":["child"],"valid":[],"rules":[],"broken":[]}');
         FormSubmissions::failed();
 
-        foreach ($subscribers as $subscriber) {
-            if ($subscriber instanceof ExecutionFinishedSubscriber) {
-                $subscriber->notify(new ExecutionFinished($this->info()));
-            }
-        }
+        $tracer->trace(new ExecutionFinished(self::info()));
 
         $this->assertSame(['child'], FormSubmissions::export()['sent']);
         $this->assertDirectoryDoesNotExist($records);
@@ -201,12 +216,12 @@ final class FormSubmissionsExtensionSeparateProcessTest extends TestCase
         $this->assertSame([], $files);
     }
 
-    /**
-     * @return list<Subscriber>
-     */
-    private function subscribers(): array
+    private function tracer(): Tracer
     {
-        return FormSubmissionsExtension::subscribers($this->configuration('OneFormSent', []), $this->parameters());
+        $tracer = FormSubmissionsExtension::tracer($this->configuration('OneFormSent', []), $this->parameters());
+        $this->assertNotNull($tracer);
+
+        return $tracer;
     }
 
     /**
@@ -230,7 +245,31 @@ final class FormSubmissionsExtensionSeparateProcessTest extends TestCase
         return new ChildProcessExtensionFacade(new CollectingDispatcher(new DirectDispatcher($map)));
     }
 
-    private function info(): Info
+    /**
+     * The events of PHPUnit, about this test or its class, that make a run
+     * fail or stop, by their class.
+     *
+     * @return array<class-string<Event>, Event>
+     */
+    private function failures(): array
+    {
+        $throwable = ThrowableBuilder::from(new Exception('x'));
+        $setUp = new ClassMethod(self::class, 'setUpBeforeClass');
+        $tearDown = new ClassMethod(self::class, 'tearDownAfterClass');
+
+        return [
+            Failed::class => new Failed(self::info(), TestMethodBuilder::fromTestCase($this), $throwable, null),
+            Errored::class => new Errored(self::info(), TestMethodBuilder::fromTestCase($this), $throwable),
+            BeforeFirstTestMethodFailed::class => new BeforeFirstTestMethodFailed(self::info(), self::class, $setUp, $throwable),
+            BeforeFirstTestMethodErrored::class => new BeforeFirstTestMethodErrored(self::info(), self::class, $setUp, $throwable),
+            AfterLastTestMethodFailed::class => new AfterLastTestMethodFailed(self::info(), self::class, $tearDown, $throwable),
+            AfterLastTestMethodErrored::class => new AfterLastTestMethodErrored(self::info(), self::class, $tearDown, $throwable),
+            PhpunitErrorTriggered::class => new PhpunitErrorTriggered(self::info(), TestMethodBuilder::fromTestCase($this), 'x'),
+            ExecutionAborted::class => new ExecutionAborted(self::info()),
+        ];
+    }
+
+    private static function info(): Info
     {
         $snapshot = (new System(new SystemStopWatch(), new SystemMemoryMeter(), new SystemGarbageCollectorStatusProvider(), new SystemCpuTimeMeter()))->snapshot();
         $duration = Duration::fromSecondsAndNanoseconds(0, 0);

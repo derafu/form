@@ -67,7 +67,7 @@ final class FormSubmissions
     private static array $valid = [];
 
     /**
-     * Whether a test of the run failed.
+     * Whether the run failed or stopped before the end.
      */
     private static bool $failed = false;
 
@@ -122,7 +122,7 @@ final class FormSubmissions
     }
 
     /**
-     * Records that a test of the run failed.
+     * Records that the run failed or stopped before the end.
      */
     public static function failed(): void
     {
@@ -130,7 +130,7 @@ final class FormSubmissions
     }
 
     /**
-     * Whether a test of the run failed.
+     * Whether the run failed or stopped before the end.
      */
     public static function hasFailures(): bool
     {
@@ -152,8 +152,8 @@ final class FormSubmissions
 
     /**
      * What was recorded about the forms, as data that can be stored and given
-     * to merge() in another process. The names of the forms and whether a
-     * test failed are not part of it: they are of the process.
+     * to merge() in another process. The names of the forms and whether the
+     * run failed are not part of it: they are of the process.
      *
      * @return array{sent: list<string>, valid: list<string>, rules: list<array{string, string, string}>, broken: list<array{string, string, string}>}
      */

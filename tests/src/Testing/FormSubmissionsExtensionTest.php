@@ -370,7 +370,7 @@ final class FormSubmissionsExtensionTest extends TestCase
 
     public function testARunWithAFailureOrAnErrorIsNotChecked(): void
     {
-        foreach (['OneFormSentAndFailed' => 1, 'OneFormSentAndErrored' => 2] as $project => $code) {
+        foreach (['OneFormSentAndFailed' => 1, 'OneFormSentAndErrored' => 2, 'OneFormSentAndAClassErrored' => 2] as $project => $code) {
             [$exit, $output] = $this->runProject($project);
 
             $this->assertSame($code, $exit, $output);

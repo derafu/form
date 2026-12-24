@@ -19,14 +19,18 @@ use DOMElement;
 use DOMXPath;
 use FilesystemIterator;
 use JsonException;
+use PHPUnit\Event\Event;
 use PHPUnit\Event\Facade as EventFacade;
-use PHPUnit\Event\Subscriber;
+use PHPUnit\Event\Test\AfterLastTestMethodErrored;
+use PHPUnit\Event\Test\AfterLastTestMethodFailed;
+use PHPUnit\Event\Test\BeforeFirstTestMethodErrored;
+use PHPUnit\Event\Test\BeforeFirstTestMethodFailed;
 use PHPUnit\Event\Test\Errored;
-use PHPUnit\Event\Test\ErroredSubscriber;
 use PHPUnit\Event\Test\Failed;
-use PHPUnit\Event\Test\FailedSubscriber;
+use PHPUnit\Event\Test\PhpunitErrorTriggered;
+use PHPUnit\Event\TestRunner\ExecutionAborted;
 use PHPUnit\Event\TestRunner\ExecutionFinished;
-use PHPUnit\Event\TestRunner\ExecutionFinishedSubscriber;
+use PHPUnit\Event\Tracer\Tracer;
 use PHPUnit\Runner\Extension\ChildProcessExtension;
 use PHPUnit\Runner\Extension\ChildProcessFacade;
 use PHPUnit\Runner\Extension\Facade;
@@ -52,9 +56,9 @@ use SplFileInfo;
  *     the project shows but that something else processes (the firewall of
  *     the login, for example): the record can not see them.
  *
- * It only checks a run of the whole suite that ended without failures: a run
- * of some tests does not send every form, and a run with failures may not have
- * got to all of them. The whole suite is the selection of tests of
+ * It only checks a run of the whole suite that ran to the end without failures:
+ * a run of some tests does not send every form, and a run that failed or
+ * stopped may not have got to all of them. The whole suite is the selection of tests of
  * `phpunit.xml` (its groups and its default test suite) or all of the tests
  * (`--all`); a file, a filter, a group or a test suite given in the command
  * line is a run of some tests. The forms that are not tested are listed in a
@@ -90,67 +94,89 @@ final class FormSubmissionsExtension implements ChildProcessExtension
     private const array EXTENSIONS = ['.form.php', '.form.yaml', '.form.json'];
 
     /**
+     * The events of PHPUnit that make a run fail or stop before the end: a
+     * test, or the setup or the teardown of its class, that fails or errors, a
+     * test that PHPUnit can not run (a data provider that fails), and a run
+     * that stops early (an option to stop on something, or the time limit).
+     */
+    private const array FAILURES = [
+        Failed::class,
+        Errored::class,
+        BeforeFirstTestMethodFailed::class,
+        BeforeFirstTestMethodErrored::class,
+        AfterLastTestMethodFailed::class,
+        AfterLastTestMethodErrored::class,
+        PhpunitErrorTriggered::class,
+        ExecutionAborted::class,
+    ];
+
+    /**
      * {@inheritDoc}
      */
     public function bootstrap(Configuration $configuration, Facade $facade, ParameterCollection $parameters): void
     {
-        $facade->registerSubscribers(...self::subscribers($configuration, $parameters));
+        $tracer = self::tracer($configuration, $parameters);
+        if ($tracer !== null) {
+            $facade->registerTracer($tracer);
+        }
     }
 
     /**
-     * The subscribers that check a run, or none if the run is not one of the
-     * whole suite. When it is, it reads the forms and creates the directory
-     * where the child processes leave their records.
+     * The tracer that checks a run, or null if the run is not one of the whole
+     * suite. When it is, it reads the forms and creates the directory where
+     * the child processes leave their records.
      *
-     * @return list<Subscriber>
+     * The tracer receives every event of the run: it records the ones that
+     * make the run fail or stop, and when the run ends it joins the records
+     * of the child processes and emits the warning.
      *
      * @throws InvalidArgumentException If the parameters are not valid.
      * @throws RuntimeException If the directory of the records can not be
      * created or the configuration of PHPUnit can not be read.
      */
-    public static function subscribers(Configuration $configuration, ParameterCollection $parameters): array
+    public static function tracer(Configuration $configuration, ParameterCollection $parameters): ?Tracer
     {
         if (!self::runsTheWholeSuite($configuration)) {
-            return [];
+            return null;
         }
 
         $base = $configuration->hasConfigurationFile() ? dirname($configuration->configurationFile()) : getcwd();
         $forms = self::forms($parameters, (string) $base);
         $records = self::createRecords();
 
-        return [
-            new class () implements FailedSubscriber {
-                public function notify(Failed $event): void
-                {
+        return new class ($forms, $records) implements Tracer {
+            /**
+             * @param list<string> $forms
+             */
+            public function __construct(
+                private readonly array $forms,
+                private readonly string $records,
+            ) {
+            }
+
+            public function trace(Event $event): void
+            {
+                if (FormSubmissionsExtension::isAFailure($event)) {
                     FormSubmissions::failed();
-                }
-            },
-            new class () implements ErroredSubscriber {
-                public function notify(Errored $event): void
-                {
-                    FormSubmissions::failed();
-                }
-            },
-            new class ($forms, $records) implements ExecutionFinishedSubscriber {
-                /**
-                 * @param list<string> $forms
-                 */
-                public function __construct(
-                    private readonly array $forms,
-                    private readonly string $records,
-                ) {
                 }
 
-                public function notify(ExecutionFinished $event): void
-                {
+                if ($event instanceof ExecutionFinished) {
                     FormSubmissionsExtension::joinRecords($this->records);
                     $warning = FormSubmissionsExtension::warning($this->forms);
                     if ($warning !== null) {
                         EventFacade::emitter()->testRunnerTriggeredPhpunitWarning($warning);
                     }
                 }
-            },
-        ];
+            }
+        };
+    }
+
+    /**
+     * Whether an event makes the run fail or stop before the end.
+     */
+    public static function isAFailure(Event $event): bool
+    {
+        return in_array($event::class, self::FAILURES, true);
     }
 
     /**
@@ -314,7 +340,7 @@ final class FormSubmissionsExtension implements ChildProcessExtension
 
     /**
      * The warning with the forms that are not tested, or null when there is
-     * nothing to say: all of them are tested, or a test of the run failed.
+     * nothing to say: all of them are tested, or the run failed or stopped.
      *
      * @param list<string> $forms The forms to check.
      * @return non-empty-string|null

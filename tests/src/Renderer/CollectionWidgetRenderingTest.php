@@ -140,9 +140,10 @@ final class CollectionWidgetRenderingTest extends TestCase
 
         $this->assertStringContainsString('data-count="0"', $html);
         $this->assertSame(1, preg_match('~<template id="lines_template">(.*?)</template>~s', $html, $template));
-        $this->assertStringContainsString('data-index="__INDEX__"', ($template[1] ?? ''));
-        $this->assertStringContainsString('name="lines[__INDEX__][name]"', ($template[1] ?? ''));
-        $this->assertStringContainsString('name="lines[__INDEX__][qty]"', ($template[1] ?? ''));
+        $row = $template[1] ?? '';
+        $this->assertStringContainsString('data-index="__INDEX__"', $row);
+        $this->assertStringContainsString('name="lines[__INDEX__][name]"', $row);
+        $this->assertStringContainsString('name="lines[__INDEX__][qty]"', $row);
     }
 
     #[Test]

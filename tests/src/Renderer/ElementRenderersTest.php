@@ -217,8 +217,9 @@ final class ElementRenderersTest extends TestCase
         $this->assertStringContainsString('First tab', $html);
         $this->assertStringContainsString('Second tab', $html);
         $this->assertSame(1, preg_match('~<div class="[^"]*pane-one">(.*?)</div>\s*</div>~s', $html, $first));
-        $this->assertStringContainsString('name="name"', $first[1] ?? '');
-        $this->assertStringNotContainsString('name="other"', $first[1] ?? '');
+        $pane = $first[1] ?? '';
+        $this->assertStringContainsString('name="name"', $pane);
+        $this->assertStringNotContainsString('name="other"', $pane);
         $this->assertStringContainsString('name="other"', $html);
         $this->assertSame(1, substr_count($html, 'nav-link active'));
     }

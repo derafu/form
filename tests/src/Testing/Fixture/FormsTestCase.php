@@ -53,7 +53,6 @@ abstract class FormsTestCase extends TestCase
         ]));
         $processor = new RecordingFormDataProcessor(
             new FormDataProcessor(new FormRulesResolver(), $dataProcessor),
-            $dataProcessor,
         );
 
         return $processor->process($loader->load($form), $data)->isValid();

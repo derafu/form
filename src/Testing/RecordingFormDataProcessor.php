@@ -12,8 +12,6 @@ declare(strict_types=1);
 
 namespace Derafu\Form\Testing;
 
-use Derafu\DataProcessor\Contract\ProcessorInterface;
-use Derafu\DataProcessor\RuleSet;
 use Derafu\DataProcessor\ValueObject\ProcessorContext;
 use Derafu\Form\Contract\FormInterface;
 use Derafu\Form\Contract\Processor\FormDataProcessorInterface;
@@ -22,8 +20,6 @@ use Derafu\Form\Contract\Rules\FormRulesInterface;
 use Derafu\Form\Contract\Schema\ArraySchemaInterface;
 use Derafu\Form\Contract\Schema\ObjectSchemaInterface;
 use Derafu\Form\Contract\Schema\PropertySchemaInterface;
-use Derafu\Form\Data\FieldPath;
-use Throwable;
 
 /**
  * The processor of the forms for the tests of a project: it decorates the real
@@ -33,9 +29,11 @@ use Throwable;
  *
  * The rules are the ones that the processor applied: the ones of the schema,
  * the control and the `rules` section of the definition, of each field and of
- * the items of a field (`roles.*`). The rule that a field broke is the one that
- * rejected its value: the first one that fails in the order in which the data
- * processor of the form validates.
+ * the items of a field (`roles.*`). They are the validators and the cast,
+ * except the cast to a text: it only rejects an array, the same in every form,
+ * and that is a test of the data processor, not of the form. The rule that a
+ * field broke is the one that rejected its value, the one that the processor
+ * says that failed (ProcessResultInterface::getFailedRules()).
  *
  * Only the forms that RecordingFormLoader loaded are recorded: they are the
  * ones that have a name.
@@ -43,13 +41,15 @@ use Throwable;
 final class RecordingFormDataProcessor implements FormDataProcessorInterface
 {
     /**
+     * The names of the cast to a text, which is not a rule to break.
+     */
+    private const array TEXT_CASTS = ['string', 'str'];
+
+    /**
      * @param FormDataProcessorInterface $inner The processor that it decorates.
-     * @param ProcessorInterface $processor The data processor that checks each
-     * rule of a field.
      */
     public function __construct(
         private readonly FormDataProcessorInterface $inner,
-        private readonly ProcessorInterface $processor,
     ) {
     }
 
@@ -58,7 +58,7 @@ final class RecordingFormDataProcessor implements FormDataProcessorInterface
      */
     public function withContext(ProcessorContext $context): static
     {
-        return new self($this->inner->withContext($context), $this->processor->withContext($context));
+        return new self($this->inner->withContext($context));
     }
 
     /**
@@ -73,8 +73,11 @@ final class RecordingFormDataProcessor implements FormDataProcessorInterface
         }
 
         FormSubmissions::sent($name);
-        $rules = self::rulesOf($form);
-        foreach ($rules as $field => $set) {
+        foreach (self::rulesOf($form) as $field => $set) {
+            $cast = $set['cast'] ?? null;
+            if ($cast !== null && !in_array($cast, self::TEXT_CASTS, true)) {
+                FormSubmissions::rule($name, $field, self::ruleName($cast));
+            }
             foreach ($set['validate'] ?? [] as $rule) {
                 FormSubmissions::rule($name, $field, self::ruleName($rule));
             }
@@ -86,67 +89,12 @@ final class RecordingFormDataProcessor implements FormDataProcessorInterface
             return $result;
         }
 
-        // Without data, the processor processes the data of the request.
-        if (empty($data)) {
-            $data = array_merge($_POST, $_FILES);
-        }
-
-        foreach (array_keys($result->getErrors()) as $path) {
+        foreach ($result->getFailedRules() as $path => $rule) {
             $field = (string) preg_replace('/\.\d+(?=\.|$)/', '.*', $path);
-            $rule = $this->brokenRule(FieldPath::get($data, $path), $rules[$field] ?? []);
-            if ($rule !== null) {
-                FormSubmissions::broken($name, $field, self::ruleName($rule));
-            }
+            FormSubmissions::broken($name, $field, self::ruleName($rule));
         }
 
         return $result;
-    }
-
-    /**
-     * The rule that rejected a value: the first one that fails in the order in
-     * which the processor validates, as the processor does (it stops at the
-     * first rule that fails).
-     *
-     * When the cast rejects the value (a text where a number goes), the value
-     * is not of the type of the field, and the rule is the first one that the
-     * value fails as it came: the one of the type (`int`).
-     *
-     * @param array{cast?: string, transform?: list<string>, sanitize?: list<string>, validate?: list<string>} $set
-     */
-    private function brokenRule(mixed $value, array $set): ?string
-    {
-        $prepare = new RuleSet($set['cast'] ?? null, $set['transform'] ?? [], $set['sanitize'] ?? [], []);
-        $prepared = $this->rejects($value, $prepare, []) === null;
-        $rule = $this->rejects($value, $prepared ? $prepare : new RuleSet(null, [], [], []), $set['validate'] ?? []);
-
-        return $rule === '' ? null : $rule;
-    }
-
-    /**
-     * The first of the validations that rejects the value, after the cast, the
-     * transformers and the sanitizers of $prepare; null if none rejects it.
-     *
-     * With no validations, it says whether $prepare itself rejects the value
-     * (an empty text, as the rule).
-     *
-     * @param list<string> $validate
-     */
-    private function rejects(mixed $value, RuleSet $prepare, array $validate): ?string
-    {
-        for ($count = 0; $count <= count($validate); $count++) {
-            try {
-                $this->processor->process($value, new RuleSet(
-                    $prepare->cast,
-                    $prepare->transform,
-                    $prepare->sanitize,
-                    array_slice($validate, 0, $count),
-                ));
-            } catch (Throwable) {
-                return $validate[$count - 1] ?? '';
-            }
-        }
-
-        return null;
     }
 
     /**

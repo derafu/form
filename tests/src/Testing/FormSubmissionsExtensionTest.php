@@ -73,7 +73,7 @@ final class FormSubmissionsExtensionTest extends TestCase
     public function testTheFormsAreTheDefinitionsOfTheDirectoriesByTheirName(): void
     {
         $this->assertSame(
-            ['code', 'contacts', 'login', 'notes', 'profile', 'quantity', 'settings/roles'],
+            ['code', 'contacts', 'login', 'notes', 'profile', 'quantity', 'settings/roles', 'terms'],
             self::forms(['forms' => 'forms']),
         );
     }
@@ -82,13 +82,13 @@ final class FormSubmissionsExtensionTest extends TestCase
     {
         $forms = self::forms(['forms' => dirname(__DIR__, 2) . '/fixtures/testing/forms, forms/settings,,forms']);
 
-        $this->assertSame(['code', 'contacts', 'login', 'notes', 'profile', 'quantity', 'roles', 'settings/roles'], $forms);
+        $this->assertSame(['code', 'contacts', 'login', 'notes', 'profile', 'quantity', 'roles', 'settings/roles', 'terms'], $forms);
     }
 
     public function testTheFormsProcessedElsewhereAreNotChecked(): void
     {
         $this->assertSame(
-            ['code', 'contacts', 'notes', 'profile', 'quantity'],
+            ['code', 'contacts', 'notes', 'profile', 'quantity', 'terms'],
             self::forms(['forms' => 'forms', 'processed_elsewhere' => ' login , settings/roles,']),
         );
     }

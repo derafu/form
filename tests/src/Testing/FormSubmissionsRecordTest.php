@@ -76,13 +76,12 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\Derafu\Form\Widget\WidgetFactory::class)]
 #[UsesClass(\Derafu\Form\Schema\ObjectSchema::class)]
 #[UsesClass(\Derafu\Form\Schema\IntegerSchema::class)]
+#[UsesClass(\Derafu\Form\Schema\BooleanSchema::class)]
 final class FormSubmissionsRecordTest extends TestCase
 {
     private const array FORMS = ['notes', 'profile', 'settings/roles'];
 
     private FormFactory $factory;
-
-    private Processor $dataProcessor;
 
     private FormDataProcessor $inner;
 
@@ -95,15 +94,17 @@ final class FormSubmissionsRecordTest extends TestCase
         FormSubmissions::reset();
         $registry = new RuleRegistry();
         (new DefaultRuleRegistrar())->register($registry);
-        $this->dataProcessor = new Processor(new RuleResolver($registry), new RuleParser());
-        $this->inner = new FormDataProcessor(new FormRulesResolver(), $this->dataProcessor);
+        $this->inner = new FormDataProcessor(
+            new FormRulesResolver(),
+            new Processor(new RuleResolver($registry), new RuleParser())
+        );
         $this->factory = new FormFactory();
         $paths = [dirname(__DIR__, 2) . '/fixtures/testing/forms'];
         $this->loader = new RecordingFormLoader(new ChainFormLoader([
             new PhpFormLoader($this->factory, $paths),
             new JsonFormLoader($this->factory, $paths),
         ]));
-        $this->processor = new RecordingFormDataProcessor($this->inner, $this->dataProcessor);
+        $this->processor = new RecordingFormDataProcessor($this->inner);
     }
 
     protected function tearDown(): void
@@ -186,6 +187,18 @@ final class FormSubmissionsRecordTest extends TestCase
         $this->assertSame([], FormSubmissions::gaps(['settings/roles']));
     }
 
+    public function testTheItemsAreInThePositionsOfTheListThatTheFormMakes(): void
+    {
+        $this->assertFalse($this->send('settings/roles', ['roles' => [5 => 'admin', 7 => 'owner']]));
+
+        $this->assertSame([
+            'settings/roles: no test sends it with valid data.',
+            'settings/roles: no test breaks the rule "required" of the field "roles".',
+            'settings/roles: no test breaks the rule "min_items" of the field "roles".',
+            'settings/roles: no test breaks the rule "required" of the field "roles.*".',
+        ], FormSubmissions::gaps(['settings/roles']), 'The role that can not be given is the second item of the list, not the one in the position 1 of what was sent.');
+    }
+
     public function testOnlyTheRuleThatRejectsTheValueIsBroken(): void
     {
         $this->assertFalse($this->send('settings/roles', ['roles' => []]));
@@ -215,19 +228,39 @@ final class FormSubmissionsRecordTest extends TestCase
         $this->assertSame([], FormSubmissions::gaps(['contacts']));
     }
 
-    public function testAValueThatIsNotOfTheTypeBreaksTheRuleOfTheType(): void
+    public function testAValueThatIsNotOfTheTypeBreaksTheCast(): void
     {
         $this->assertTrue($this->send('quantity', ['quantity' => '3']));
-        $this->assertFalse($this->send('quantity', ['quantity' => 'three']));
+        $this->assertSame([
+            'quantity: no test breaks the rule "integer" of the field "quantity".',
+            'quantity: no test breaks the rule "required" of the field "quantity".',
+            'quantity: no test breaks the rule "gte" of the field "quantity".',
+        ], FormSubmissions::gaps(['quantity']), 'The cast of a number rejects what is not a number: it is a rule to break.');
 
+        $this->assertFalse($this->send('quantity', ['quantity' => 'three']));
         $this->assertSame([
             'quantity: no test breaks the rule "required" of the field "quantity".',
             'quantity: no test breaks the rule "gte" of the field "quantity".',
-        ], FormSubmissions::gaps(['quantity']), 'A text where a number goes is rejected by its type, not by its minimum.');
+        ], FormSubmissions::gaps(['quantity']), 'A text where a number goes is rejected by its cast, not by its minimum.');
 
         $this->assertFalse($this->send('quantity', ['quantity' => '0']));
         $this->assertFalse($this->send('quantity', []));
         $this->assertSame([], FormSubmissions::gaps(['quantity']));
+    }
+
+    public function testABoxThatIsNotCheckedBreaksThatItMustBeAccepted(): void
+    {
+        $this->assertTrue($this->send('terms', ['accept' => '1', 'signature' => 'Ana']));
+        $this->assertFalse($this->send('terms', []));
+
+        $this->assertSame(
+            ['terms: no test breaks the rule "boolean" of the field "accept".'],
+            FormSubmissions::gaps(['terms']),
+            'The box that is not checked is false, which is not accepted; the cast of a text only rejects an array, as in every form, with any of its names.',
+        );
+
+        $this->assertFalse($this->send('terms', ['accept' => 'maybe']));
+        $this->assertSame([], FormSubmissions::gaps(['terms']));
     }
 
     public function testTheRuleIsCheckedWithTheValueThatTheFormValidates(): void

@@ -34,13 +34,16 @@ final class ProcessResult implements ProcessResultInterface
      * @param bool $isValid Whether the data passed all validations.
      * @param string[] $formErrors Errors of the form as a whole, the ones that
      * do not belong to a field.
+     * @param array<string, string> $failedRules The rule that rejected each
+     * value that is not valid, by the path of its error.
      */
     public function __construct(
         private readonly FormInterface $originalForm,
         private readonly mixed $processedData,
         private readonly array $errors = [],
         private readonly bool $isValid = true,
-        private readonly array $formErrors = []
+        private readonly array $formErrors = [],
+        private readonly array $failedRules = []
     ) {
     }
 
@@ -70,6 +73,14 @@ final class ProcessResult implements ProcessResultInterface
     public function getErrors(): array
     {
         return $this->errors;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public function getFailedRules(): array
+    {
+        return $this->failedRules;
     }
 
     /**

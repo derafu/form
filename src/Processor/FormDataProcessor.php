@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Derafu\Form\Processor;
 
 use Derafu\DataProcessor\Contract\ProcessorInterface;
+use Derafu\DataProcessor\Exception\ProcessorException;
 use Derafu\DataProcessor\RuleSet;
 use Derafu\DataProcessor\ValueObject\ProcessorContext;
 use Derafu\Form\Contract\Captcha\CaptchaProviderInterface;
@@ -102,6 +103,7 @@ final class FormDataProcessor implements FormDataProcessorInterface
 
         $processedData = [];
         $errors = [];
+        $failedRules = [];
         $formErrors = [];
         $isValid = true;
 
@@ -209,7 +211,8 @@ final class FormDataProcessor implements FormDataProcessorInterface
                     $fieldName,
                     $fieldName,
                     $form->getRules(),
-                    $errors
+                    $errors,
+                    $failedRules
                 )
             );
         }
@@ -232,7 +235,7 @@ final class FormDataProcessor implements FormDataProcessorInterface
             try {
                 $this->processor->process(null, ['validate' => ['required']]);
             } catch (Throwable $e) {
-                $errors[$name] = [$this->resolveErrorMessage($e)];
+                $this->recordError($e, $name, $errors, $failedRules);
                 $isValid = false;
             }
         }
@@ -257,7 +260,7 @@ final class FormDataProcessor implements FormDataProcessorInterface
             }
         }
 
-        return new ProcessResult($form, $processedData, $errors, $isValid, $formErrors);
+        return new ProcessResult($form, $processedData, $errors, $isValid, $formErrors, $failedRules);
     }
 
     /**
@@ -287,6 +290,7 @@ final class FormDataProcessor implements FormDataProcessorInterface
      * @param string $path The path of the value (`tags.2.tag`).
      * @param FormRulesInterface $rules The rules of the form, by path.
      * @param array<string, list<string>> $errors The errors, by path.
+     * @param array<string, string> $failedRules The rule of each error, by path.
      * @return mixed The processed value.
      */
     private function processValue(
@@ -295,7 +299,8 @@ final class FormDataProcessor implements FormDataProcessorInterface
         string $pattern,
         string $path,
         FormRulesInterface $rules,
-        array &$errors
+        array &$errors,
+        array &$failedRules
     ): mixed {
         $set = RuleSet::fromArray($rules[$pattern]);
         $children = $this->childrenOf($schema, $pattern, $rules);
@@ -310,7 +315,7 @@ final class FormDataProcessor implements FormDataProcessorInterface
                 new RuleSet($set->cast, $set->transform, $set->sanitize)
             );
         } catch (Throwable $e) {
-            $errors[$path] = [$this->resolveErrorMessage($e)];
+            $this->recordError($e, $path, $errors, $failedRules);
 
             return $value;
         }
@@ -326,7 +331,8 @@ final class FormDataProcessor implements FormDataProcessorInterface
                         $childPattern,
                         $path . '.' . $childKey,
                         $rules,
-                        $errors
+                        $errors,
+                        $failedRules
                     );
                 }
             }
@@ -338,7 +344,7 @@ final class FormDataProcessor implements FormDataProcessorInterface
                     try {
                         $this->processor->process(null, ['validate' => ['required']]);
                     } catch (Throwable $e) {
-                        $errors[$path . '.' . $name] = [$this->resolveErrorMessage($e)];
+                        $this->recordError($e, $path . '.' . $name, $errors, $failedRules);
                     }
                 }
 
@@ -353,7 +359,7 @@ final class FormDataProcessor implements FormDataProcessorInterface
         try {
             return $this->processor->process($processed, new RuleSet(validate: $set->validate));
         } catch (Throwable $e) {
-            $errors[$path] = [$this->resolveErrorMessage($e)];
+            $this->recordError($e, $path, $errors, $failedRules);
 
             return is_array($processed) ? $processed : $value;
         }
@@ -601,6 +607,25 @@ final class FormDataProcessor implements FormDataProcessorInterface
             ? $message->trans($this->translator, $this->locale)
             : (string) $message
         ;
+    }
+
+    /**
+     * Records the error of a value, in its path, and the rule that rejected it
+     * when the data processor says which one it was.
+     *
+     * @param Throwable $e The exception raised while processing the value.
+     * @param string $path The path of the value (`roles.1`).
+     * @param array<string, list<string>> $errors The errors, by path.
+     * @param array<string, string> $failedRules The rule of each error, by path.
+     */
+    private function recordError(Throwable $e, string $path, array &$errors, array &$failedRules): void
+    {
+        $errors[$path] = [$this->resolveErrorMessage($e)];
+
+        $rule = $e instanceof ProcessorException ? $e->getRule() : null;
+        if ($rule !== null) {
+            $failedRules[$path] = $rule;
+        }
     }
 
     /**

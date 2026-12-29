@@ -47,6 +47,21 @@ interface ProcessResultInterface
     public function getErrors(): array;
 
     /**
+     * Get the rule that rejected each value that is not valid, in the path of
+     * its error (`name`, `roles.1`, `contacts.0.email`), as the rules of the
+     * form have it, with its parameters (`min_length:2`).
+     *
+     * The rule is the one that the data processor says that failed, in any of
+     * its steps: the cast of a text where a number goes (`integer`), the
+     * transform of a list that is not one (`json_to_array`), or a validator.
+     * An error that does not come from a rule (an exception of a rule that is
+     * not the one of the data processor) has no rule.
+     *
+     * @return array<string, string> The rules, by the path of the error.
+     */
+    public function getFailedRules(): array;
+
+    /**
      * Check if the data is valid.
      *
      * @return bool True if the data passed all validations, false otherwise

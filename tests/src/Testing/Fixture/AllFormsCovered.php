@@ -39,5 +39,8 @@ final class AllFormsCovered extends FormsTestCase
         foreach (['3', 'three', '0', null] as $quantity) {
             $this->send('quantity', ['quantity' => $quantity]);
         }
+        foreach (['1', null, 'maybe'] as $accept) {
+            $this->send('terms', ['accept' => $accept, 'signature' => 'Ana']);
+        }
     }
 }

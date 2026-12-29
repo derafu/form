@@ -45,9 +45,28 @@ use Derafu\Form\Schema\Pattern;
  * Note: 'required' is a property of the parent ObjectSchema (getRequired()),
  * not of a leaf property. It is injected by resolveFormToRules() and must not
  * be derived from the property object itself.
+ *
+ * A rule that can never fail is not derived: a minimum length or a minimum of
+ * items of 1 or less (a value that is not empty meets it, and an empty one is
+ * not validated, or it is rejected because it is required), and the validator
+ * of the type of a number when the cast of the field already gives that type.
+ * The explicit rules are kept as they are written.
  */
 final class FormRulesResolver implements FormRulesResolverInterface
 {
+    /**
+     * The validators of the type of a number that each cast always meets:
+     * the cast rejects what is not a number, and gives one of its type.
+     *
+     * @var array<string, list<string>>
+     */
+    private const array VALIDATORS_MET_BY_CAST = [
+        'integer' => ['int', 'numeric'],
+        'int' => ['int', 'numeric'],
+        'float' => ['numeric'],
+        'decimal' => ['numeric'],
+    ];
+
     /**
      * {@inheritDoc}
      */
@@ -66,7 +85,14 @@ final class FormRulesResolver implements FormRulesResolverInterface
      */
     public function mapSchemaToRules(PropertySchemaInterface $property): array
     {
-        return $this->deriveRules($property)->toArray();
+        $rules = $this->deriveRules($property);
+
+        return (new RuleSet(
+            $rules->cast,
+            $rules->transform,
+            $rules->sanitize,
+            $this->withoutValidatorsMetByCast($rules->cast, $rules->validate)
+        ))->toArray();
     }
 
     /**
@@ -318,12 +344,32 @@ final class FormRulesResolver implements FormRulesResolverInterface
         }
 
         // sanitize, transform, validate: explicit appended after derived.
+        // The derived validators of the type of a number that the cast of the
+        // field meets can never fail: they are not kept.
         return new RuleSet(
             cast: $cast,
             transform: array_merge($rules->transform, $additionalRules->transform),
             sanitize: array_merge($sanitize, $additionalRules->sanitize),
-            validate: array_merge($validate, $additionalRules->validate),
+            validate: array_merge(
+                $this->withoutValidatorsMetByCast($cast, $validate),
+                $additionalRules->validate
+            ),
         );
+    }
+
+    /**
+     * The derived validators without the ones of the type of a number that
+     * the cast always meets (`int` after the cast `integer`).
+     *
+     * @param string|null $cast The cast of the field.
+     * @param list<string> $validate The derived validators.
+     * @return list<string>
+     */
+    private function withoutValidatorsMetByCast(?string $cast, array $validate): array
+    {
+        $met = self::VALIDATORS_MET_BY_CAST[$cast ?? ''] ?? [];
+
+        return array_values(array_diff($validate, $met));
     }
 
     // =========================================================================
@@ -394,7 +440,8 @@ final class FormRulesResolver implements FormRulesResolverInterface
 
         // String validations.
         if ($property instanceof StringSchemaInterface) {
-            if ($property->getMinLength() !== null) {
+            // A minimum of 1 or less can never fail (see the class).
+            if ($property->getMinLength() !== null && $property->getMinLength() > 1) {
                 $rules[] = "min_length:{$property->getMinLength()}";
             }
 
@@ -485,7 +532,8 @@ final class FormRulesResolver implements FormRulesResolverInterface
 
         // Array validations.
         if ($property instanceof ArraySchemaInterface) {
-            if ($property->getMinItems() !== null) {
+            // A minimum of 1 or less can never fail (see the class).
+            if ($property->getMinItems() !== null && $property->getMinItems() > 1) {
                 $rules[] = "min_items:{$property->getMinItems()}";
             }
 

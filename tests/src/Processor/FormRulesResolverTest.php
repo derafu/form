@@ -114,6 +114,21 @@ final class FormRulesResolverTest extends TestCase
                 ['type' => 'string', 'minLength' => 3, 'maxLength' => 100],
                 ['sanitize' => ['trim'], 'cast' => 'string', 'validate' => ['min_length:3', 'max_length:100']],
             ],
+            // A text that is not empty has at least one character, and an
+            // empty one is not validated (or it is rejected because it is
+            // required): a minimum of 1 or less can never fail.
+            'string_with_a_minimum_length_of_2' => [
+                ['type' => 'string', 'minLength' => 2],
+                ['sanitize' => ['trim'], 'cast' => 'string', 'validate' => ['min_length:2']],
+            ],
+            'string_with_a_minimum_length_of_1' => [
+                ['type' => 'string', 'minLength' => 1, 'maxLength' => 100],
+                ['sanitize' => ['trim'], 'cast' => 'string', 'validate' => ['max_length:100']],
+            ],
+            'string_with_a_minimum_length_of_0' => [
+                ['type' => 'string', 'minLength' => 0],
+                ['sanitize' => ['trim'], 'cast' => 'string'],
+            ],
             'email_string' => [
                 ['type' => 'string', 'format' => 'email', 'minLength' => 3, 'maxLength' => 80],
                 ['transform' => ['lowercase'], 'sanitize' => ['trim'], 'cast' => 'string', 'validate' => ['min_length:3', 'max_length:80', 'email']],
@@ -161,35 +176,35 @@ final class FormRulesResolverTest extends TestCase
         return [
             'integer_type' => [
                 ['type' => 'integer'],
-                ['cast' => 'integer', 'validate' => ['int']],
+                ['cast' => 'integer'],
             ],
             'integer_with_range' => [
                 ['type' => 'integer', 'minimum' => 0, 'maximum' => 100],
-                ['cast' => 'integer', 'validate' => ['int', 'gte:0', 'lte:100']],
+                ['cast' => 'integer', 'validate' => ['gte:0', 'lte:100']],
             ],
             'number_type' => [
                 ['type' => 'number'],
-                ['cast' => 'float', 'validate' => ['numeric']],
+                ['cast' => 'float'],
             ],
             'number_with_range' => [
                 ['type' => 'number', 'minimum' => 0.0, 'maximum' => 100.0],
-                ['cast' => 'float', 'validate' => ['numeric', 'gte:0', 'lte:100']],
+                ['cast' => 'float', 'validate' => ['gte:0', 'lte:100']],
             ],
             'integer_with_exclusive_limits' => [
                 ['type' => 'integer', 'exclusiveMinimum' => 0, 'exclusiveMaximum' => 10],
-                ['cast' => 'integer', 'validate' => ['int', 'gt:0', 'lt:10']],
+                ['cast' => 'integer', 'validate' => ['gt:0', 'lt:10']],
             ],
             'integer_multiple_of' => [
                 ['type' => 'integer', 'multipleOf' => 5],
-                ['cast' => 'integer', 'validate' => ['int', 'multiple_of:5']],
+                ['cast' => 'integer', 'validate' => ['multiple_of:5']],
             ],
             'number_with_exclusive_limits' => [
                 ['type' => 'number', 'exclusiveMinimum' => 0.5, 'exclusiveMaximum' => 9.5],
-                ['cast' => 'float', 'validate' => ['numeric', 'gt:0.5', 'lt:9.5']],
+                ['cast' => 'float', 'validate' => ['gt:0.5', 'lt:9.5']],
             ],
             'number_multiple_of' => [
                 ['type' => 'number', 'multipleOf' => 0.25],
-                ['cast' => 'float', 'validate' => ['numeric', 'multiple_of:0.25']],
+                ['cast' => 'float', 'validate' => ['multiple_of:0.25']],
             ],
         ];
     }
@@ -215,8 +230,18 @@ final class FormRulesResolverTest extends TestCase
         return [
             'array_type' => [['type' => 'array'], ['transform' => ['indexed_to_list']]],
             'array_with_size_constraints' => [
+                ['type' => 'array', 'minItems' => 2, 'maxItems' => 10],
+                ['transform' => ['indexed_to_list'], 'validate' => ['min_items:2', 'max_items:10']],
+            ],
+            // The transforms give a list, and a list that is not empty has at
+            // least one item: a minimum of 1 or less can never fail.
+            'array_with_a_minimum_of_1_item' => [
                 ['type' => 'array', 'minItems' => 1, 'maxItems' => 10],
-                ['transform' => ['indexed_to_list'], 'validate' => ['min_items:1', 'max_items:10']],
+                ['transform' => ['indexed_to_list'], 'validate' => ['max_items:10']],
+            ],
+            'array_with_a_minimum_of_0_items' => [
+                ['type' => 'array', 'minItems' => 0],
+                ['transform' => ['indexed_to_list']],
             ],
             'array_with_unique_items' => [
                 ['type' => 'array', 'uniqueItems' => true],
@@ -447,11 +472,11 @@ final class FormRulesResolverTest extends TestCase
             ],
             'const_integer' => [
                 ['type' => 'integer', 'const' => 5],
-                ['cast' => 'integer', 'validate' => ['in:5', 'int']],
+                ['cast' => 'integer', 'validate' => ['in:5']],
             ],
             'const_number' => [
                 ['type' => 'number', 'const' => 1.5],
-                ['cast' => 'float', 'validate' => ['in:1.5', 'numeric']],
+                ['cast' => 'float', 'validate' => ['in:1.5']],
             ],
             'const_that_is_not_scalar' => [
                 ['type' => 'string', 'const' => ['a']],
@@ -910,24 +935,102 @@ final class FormRulesResolverTest extends TestCase
 
     public function testExplicitValidateAppendedAfterDerived(): void
     {
-        // price: derived adds 'numeric', explicit adds 'gt:0'.
+        // price: derived adds 'lte:1000', explicit adds 'gt:0'.
         $form = $this->formWithRules(
-            ['price' => ['type' => 'number', 'title' => 'Price']],
+            ['price' => ['type' => 'number', 'title' => 'Price', 'maximum' => 1000]],
             [['type' => 'Control', 'scope' => '#/properties/price']],
             ['price' => ['validate' => ['gt:0']]]
         );
 
         $this->resolver->resolve($form);
+
+        $this->assertSame(['lte:1000', 'gt:0'], $form->getRules()->getValidateRules('price'));
+    }
+
+    /**
+     * The validators that the resolver does not derive because they can never
+     * fail are kept when the definition writes them: they are what the
+     * developer asked for.
+     */
+    public function testAnExplicitRuleThatCanNotFailIsKept(): void
+    {
+        $form = $this->formWithRules(
+            [
+                'name' => ['type' => 'string', 'minLength' => 1],
+                'age' => ['type' => 'integer'],
+                'tags' => ['type' => 'array', 'minItems' => 1, 'items' => ['type' => 'string']],
+            ],
+            [
+                ['type' => 'Control', 'scope' => '#/properties/name'],
+                ['type' => 'Control', 'scope' => '#/properties/age'],
+                ['type' => 'Control', 'scope' => '#/properties/tags'],
+            ],
+            [
+                'name' => ['validate' => ['min_length:1']],
+                'age' => ['validate' => ['int']],
+                'tags' => ['validate' => ['min_items:1']],
+            ]
+        );
+
+        $this->resolver->resolve($form);
         $rules = $form->getRules();
 
-        $validate = $rules->getValidateRules('price');
-        $this->assertContains('numeric', $validate);
-        $this->assertContains('gt:0', $validate);
-        $this->assertLessThan(
-            array_search('gt:0', $validate),
-            array_search('numeric', $validate),
-            'Derived rules must precede explicit rules'
+        $this->assertSame(['min_length:1'], $rules->getValidateRules('name'));
+        $this->assertSame(['int'], $rules->getValidateRules('age'));
+        $this->assertSame(['min_items:1'], $rules->getValidateRules('tags'));
+    }
+
+    /**
+     * The validator of the type of a number is derived only when the cast of
+     * the field does not give that type: a cast to a text keeps it (the text
+     * can be anything), and a cast to an integer meets the one of a number.
+     *
+     * @param array<string, mixed> $schema
+     * @param array<string, mixed> $rules
+     * @param list<string> $expected
+     */
+    #[DataProvider('castOfANumberProvider')]
+    public function testTheValidatorOfTheTypeOfANumberDependsOnTheCastOfTheField(array $schema, array $rules, array $expected): void
+    {
+        $form = $this->formWithRules(
+            ['amount' => $schema],
+            [['type' => 'Control', 'scope' => '#/properties/amount']],
+            ['amount' => $rules]
         );
+
+        $this->resolver->resolve($form);
+
+        $this->assertSame($expected, $form->getRules()->getValidateRules('amount'));
+    }
+
+    /**
+     * @return array<string, array{0: array<string, mixed>, 1: array<string, mixed>, 2: list<string>}>
+     */
+    public static function castOfANumberProvider(): array
+    {
+        return [
+            'an integer cast to a text' => [['type' => 'integer'], ['cast' => 'string'], ['int']],
+            'a number cast to a text' => [['type' => 'number'], ['cast' => 'string'], ['numeric']],
+            'an integer with the other name of its cast' => [['type' => 'integer'], ['cast' => 'int'], []],
+            'a number cast to an integer' => [['type' => 'number'], ['cast' => 'integer'], []],
+            'a number with the other name of its cast' => [['type' => 'number'], ['cast' => 'decimal'], []],
+            'an integer cast to a number' => [['type' => 'integer', 'minimum' => 1], ['cast' => 'float'], ['int', 'gte:1']],
+        ];
+    }
+
+    public function testTheItemsOfAListHaveNoRuleThatCanNotFailEither(): void
+    {
+        $form = $this->formWithRules(
+            ['scores' => ['type' => 'array', 'items' => ['type' => 'integer', 'minimum' => 0]]],
+            [['type' => 'Control', 'scope' => '#/properties/scores']],
+            []
+        );
+
+        $this->resolver->resolve($form);
+        $rules = $form->getRules();
+
+        $this->assertSame('integer', $rules->getCastRule('scores.*'));
+        $this->assertSame(['required', 'gte:0'], $rules->getValidateRules('scores.*'));
     }
 
     public function testRequiredDeduplicationWhenUserAddsItExplicitly(): void

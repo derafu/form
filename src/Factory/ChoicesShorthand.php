@@ -28,6 +28,15 @@ use Derafu\Value\ValueType;
  * the verbose oneOf/const/title structure. The dict is promoted when the form is
  * created, and is never persisted to any object.
  *
+ * ## Choices in groups
+ *
+ * `choices` can be a list of groups, each one with its `label` and its
+ * `choices` (the same dict): `[{"label": "Apps", "choices": {"apps.view":
+ * "View apps"}}, ...]`. The choices of every group are the `oneOf` of the
+ * property, and the groups go to the option `choice_groups` of the control,
+ * each one with the values of its choices (`[{"label": "Apps", "values":
+ * ["apps.view"]}]`), which the widget of checkboxes draws.
+ *
  * ## Behaviour by property type
  *
  *   - `string`          → oneOf injected directly on the property.
@@ -45,9 +54,13 @@ use Derafu\Value\ValueType;
  *       - Property type is `integer` or `number`.
  *       - Property already has a `oneOf` defined (ambiguity).
  *       - Array property's `items` already has a `oneOf` defined (ambiguity).
+ *   - LogicException, for choices in groups:
+ *       - The control has the option `choice_groups` too.
+ *       - A choice is in more than one group.
  *   - InvalidArgumentException:
  *       - `choices` is not an array, or one of its values is not a string, a
  *         number or a boolean.
+ *       - A group is not a `label` (a text) and its `choices`.
  *
  * The schema and the UI schema are not modified: the new ones are returned.
  */
@@ -140,7 +153,15 @@ final class ChoicesShorthand
             return [$element, $properties];
         }
 
-        $choices = ArrayReader::fromArray($options)->get('choices', ValueType::arrayOf(ValueType::scalar()));
+        // Choices in groups are a list of groups (a choice is never an array):
+        // their choices are the ones of the schema, and their groups go to the
+        // option `choice_groups` of the control.
+        $groups = null;
+        if (is_array($options['choices']) && array_is_list($options['choices']) && array_filter($options['choices'], is_array(...)) !== []) {
+            [$choices, $groups] = $this->groupedChoices($options, $scope);
+        } else {
+            $choices = ArrayReader::fromArray($options)->get('choices', ValueType::arrayOf(ValueType::scalar()));
+        }
 
         // Reject nested scopes — not supported in v1.
         if (!preg_match(self::SCOPE, $scope, $m)) {
@@ -213,6 +234,9 @@ final class ChoicesShorthand
         // Control object — and drop the options key entirely when it becomes
         // empty.
         unset($options['choices']);
+        if ($groups !== null) {
+            $options['choice_groups'] = $groups;
+        }
         if ($options === []) {
             unset($element['options']);
         } else {
@@ -220,6 +244,51 @@ final class ChoicesShorthand
         }
 
         return [$element, $properties];
+    }
+
+    /**
+     * Reads the choices in groups of a control: each group has its `label` and
+     * its `choices` (value => title), and a choice is in one group only.
+     *
+     * @param array<string, mixed> $options The options of the control.
+     * @param string $scope The scope of the control.
+     * @return array{array<array-key, bool|float|int|string>, list<array{label: string, values: list<array-key>}>}
+     *     The choices of every group, and the groups with the values of their
+     *     choices.
+     * @throws LogicException If the groups are written too, or a choice is in
+     * more than one group.
+     * @throws InvalidArgumentException If a group is not what it must be.
+     */
+    private function groupedChoices(array $options, string $scope): array
+    {
+        if (array_key_exists('choice_groups', $options)) {
+            throw new LogicException([
+                'The control "{scope}" has its choices in groups and the option "choice_groups" too: write only one of them.',
+                'scope' => $scope,
+            ]);
+        }
+
+        $choices = [];
+        $groups = [];
+        foreach (ArrayReader::fromArray($options)->requireReaders('choices') as $group) {
+            $group->assertOnlyKeys('label', 'choices');
+            $label = $group->requireString('label');
+            $values = [];
+            foreach ($group->requireArrayOf('choices', ValueType::scalar()) as $value => $title) {
+                if (array_key_exists($value, $choices)) {
+                    throw new LogicException([
+                        'The choice "{value}" of the control "{scope}" is in more than one group.',
+                        'value' => $value,
+                        'scope' => $scope,
+                    ]);
+                }
+                $choices[$value] = $title;
+                $values[] = $value;
+            }
+            $groups[] = ['label' => $label, 'values' => $values];
+        }
+
+        return [$choices, $groups];
     }
 
     /**

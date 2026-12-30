@@ -263,6 +263,23 @@ final class FormDataProcessorItemsTest extends TestCase
         $this->assertSame([['tag' => 'a', 'other' => 'x']], $this->processedField($result));
     }
 
+    public function testAnItemThatIsAnObjectWithAdditionalPropertiesKeepsItsPropertiesProcessed(): void
+    {
+        $result = $this->process(self::rows(['additionalProperties' => true]), [['tag' => ' a ', 'other' => 'x']]);
+
+        $this->assertSame([['tag' => 'a', 'other' => 'x']], $this->processedField($result));
+    }
+
+    public function testAnItemThatIsAnObjectThatBreaksARuleKeepsItsPropertiesProcessed(): void
+    {
+        $result = $this->process(self::rows(), [['tag' => ' a ']], [
+            'rules' => ['field.*' => ['validate' => ['max_items:0']]],
+        ]);
+
+        $this->assertSame(['field.0'], array_keys($result->getErrors()));
+        $this->assertSame([['tag' => 'a']], $this->processedField($result));
+    }
+
     public function testAnItemThatIsNotAnObjectWhenItMustBeIsAnError(): void
     {
         $result = $this->process(self::rows(), ['php']);
@@ -285,6 +302,26 @@ final class FormDataProcessorItemsTest extends TestCase
         ], [['card' => '4111'], ['card' => '', 'address' => ''], ['card' => '1', 'address' => 'x']]);
 
         $this->assertSame(['field.0.address' => ['Field is required.']], $result->getErrors());
+    }
+
+    public function testEveryTriggerOfAnItemRequiresAllItsProperties(): void
+    {
+        $result = $this->process([
+            'type' => 'array',
+            'items' => [
+                'type' => 'object',
+                'dependentRequired' => ['card' => ['address'], 'phone' => ['country', 'area']],
+                'properties' => [
+                    'card' => ['type' => 'string'],
+                    'address' => ['type' => 'string'],
+                    'phone' => ['type' => 'string'],
+                    'country' => ['type' => 'string'],
+                    'area' => ['type' => 'string'],
+                ],
+            ],
+        ], [['phone' => '555']]);
+
+        $this->assertSame(['field.0.country', 'field.0.area'], array_keys($result->getErrors()));
     }
 
     public function testATriggerThatIsFalseDoesNotRequireTheOtherProperties(): void
@@ -438,6 +475,26 @@ final class FormDataProcessorItemsTest extends TestCase
 
         $invalid = $this->process(['type' => 'array'], ['x', '']);
         $this->assertSame(['field.1' => ['Field is required.']], $invalid->getErrors());
+    }
+
+    public function testTheRulesOfTheDefinitionApplyToTheItemsOfAnArrayWithoutItems(): void
+    {
+        $result = $this->process(['type' => 'array'], ['abc', 'abcd'], [
+            'rules' => ['field.*' => ['validate' => ['max_length:3']]],
+        ]);
+
+        $this->assertSame(['field.1'], array_keys($result->getErrors()));
+    }
+
+    public function testAPropertyOfAnItemKeepsTheTransformationsOfItsSchema(): void
+    {
+        $result = $this->process([
+            'type' => 'array',
+            'items' => ['type' => 'object', 'properties' => ['email' => ['type' => 'string', 'format' => 'email']]],
+        ], [['email' => 'Ada@Example.COM']]);
+
+        $this->assertSame([], $result->getErrors());
+        $this->assertSame([['email' => 'ada@example.com']], $this->processedField($result));
     }
 
     public function testACheckboxOfAnItemThatIsNotCheckedIsFalse(): void

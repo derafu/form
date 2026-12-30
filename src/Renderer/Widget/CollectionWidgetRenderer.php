@@ -24,11 +24,13 @@ use Derafu\Form\Contract\UiSchema\FormUiSchemaInterface;
 use Derafu\Form\Data\FormData;
 use Derafu\Form\Factory\FormUiSchemaFactory;
 use Derafu\Form\Form;
+use Derafu\Form\Renderer\Support\UiText;
 use Derafu\Form\Schema\FormSchema;
 use Derafu\Form\UiSchema\Control;
 use Derafu\Form\UiSchema\VerticalLayout;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException as InvalidArgumentException;
 use Derafu\Value\ValueType;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * Renderer for collection widgets (array of objects).
@@ -38,9 +40,26 @@ use Derafu\Value\ValueType;
  *   a header row and compact widget-only rows.
  * - Complex: detail contains nested layouts → bordered block rows with the
  *   full sub-form rendered inside each.
+ *
+ * The buttons that add and remove rows have names in the language of the
+ * translator (see UiText).
  */
 final class CollectionWidgetRenderer implements WidgetRendererInterface
 {
+    /**
+     * Constructor.
+     *
+     * @param TranslatorInterface|null $translator The translator of the names
+     * of the buttons, or `null` for English.
+     * @param string|null $locale The locale of the names, or `null` for the
+     * one of the translator.
+     */
+    public function __construct(
+        private readonly ?TranslatorInterface $translator = null,
+        private readonly ?string $locale = null,
+    ) {
+    }
+
     /**
      * The name of the value of a row whose item is not an object (a text, a
      * number, a list): the row is drawn as an object with only that value.
@@ -70,15 +89,18 @@ final class CollectionWidgetRenderer implements WidgetRendererInterface
             );
         }
 
-        $itemsSchema = $property->getItems();
+        // Each item is drawn with the schema of the items: an array without
+        // items has none.
+        $itemsSchema = $property->getItems() ?? throw new InvalidArgumentException([
+            'The collection "{name}" needs the schema of its items: the array has no "items".',
+            'name' => $field->getName(),
+        ]);
         $controlOptions = $field->getControl()->getOptions();
 
         $detail = ArrayReader::fromArray($controlOptions)->getMap('detail');
         $detailUiSchema = $detail !== null
             ? FormUiSchemaFactory::create($detail)
-            : ($itemsSchema !== null
-                ? $this->buildDefaultDetail($itemsSchema)
-                : new VerticalLayout());
+            : $this->buildDefaultDetail($itemsSchema);
 
         $rows = $field->getData() ?? [];
         if (!is_array($rows)) {
@@ -153,6 +175,8 @@ final class CollectionWidgetRenderer implements WidgetRendererInterface
             'is_simple' => $controls !== null,
             'headers' => $headers,
             'options' => $options,
+            'add_label' => UiText::trans($this->translator, $this->locale, 'Add row'),
+            'remove_label' => UiText::trans($this->translator, $this->locale, 'Remove row'),
         ]);
     }
 
@@ -164,7 +188,7 @@ final class CollectionWidgetRenderer implements WidgetRendererInterface
      * items of the collection, by their path in it.
      */
     private function buildSubForm(
-        ?PropertySchemaInterface $itemsSchema,
+        PropertySchemaInterface $itemsSchema,
         FormUiSchemaInterface $detailUiSchema,
         array $rowData,
         string $fieldName,
@@ -174,8 +198,8 @@ final class CollectionWidgetRenderer implements WidgetRendererInterface
         $objectRows = $this->hasObjectRows($itemsSchema);
         $schema = FormSchema::fromArray(
             $objectRows
-            ? $itemsSchema?->toArray() ?? []
-            : ['type' => 'object', 'properties' => [self::VALUE => $itemsSchema?->toArray() ?? []]]
+            ? $itemsSchema->toArray()
+            : ['type' => 'object', 'properties' => [self::VALUE => $itemsSchema->toArray()]]
         );
 
         // The errors of the row. In a row of an object, the ones of the row
@@ -226,7 +250,7 @@ final class CollectionWidgetRenderer implements WidgetRendererInterface
      */
     private function renderRow(
         FormRendererInterface $formRenderer,
-        ?PropertySchemaInterface $itemsSchema,
+        PropertySchemaInterface $itemsSchema,
         FormUiSchemaInterface $detailUiSchema,
         mixed $rowData,
         string $fieldName,
@@ -273,7 +297,7 @@ final class CollectionWidgetRenderer implements WidgetRendererInterface
      */
     private function renderSimpleRow(
         FormRendererInterface $formRenderer,
-        ?PropertySchemaInterface $itemsSchema,
+        PropertySchemaInterface $itemsSchema,
         FormUiSchemaInterface $detailUiSchema,
         array $controls,
         array $rowData,
@@ -344,13 +368,13 @@ final class CollectionWidgetRenderer implements WidgetRendererInterface
      * @return list<string>
      */
     private function extractHeaders(
-        ?PropertySchemaInterface $itemsSchema,
+        PropertySchemaInterface $itemsSchema,
         array $controls
     ): array {
         // A row of an item that is not an object has the title of its
         // items, if they have one.
         if (!$this->hasObjectRows($itemsSchema)) {
-            $title = $itemsSchema?->getTitle();
+            $title = $itemsSchema->getTitle();
 
             return $title !== null ? [$title] : [];
         }
@@ -371,7 +395,7 @@ final class CollectionWidgetRenderer implements WidgetRendererInterface
     /**
      * Builds a default VerticalLayout detail from items schema properties.
      */
-    private function buildDefaultDetail(?PropertySchemaInterface $itemsSchema): FormUiSchemaInterface
+    private function buildDefaultDetail(PropertySchemaInterface $itemsSchema): FormUiSchemaInterface
     {
         $layout = new VerticalLayout();
         if (!$this->hasObjectRows($itemsSchema)) {
@@ -393,13 +417,12 @@ final class CollectionWidgetRenderer implements WidgetRendererInterface
 
     /**
      * Whether the items are objects, each one drawn with its values. An
-     * array without `items` has rows of objects too. An object without
-     * properties has no values to draw: it is the only value of its row, a
-     * text with its JSON, as an object without properties is in a field.
+     * object without properties has no values to draw: it is the only value
+     * of its row, a text with its JSON, as an object without properties is in
+     * a field.
      */
-    private function hasObjectRows(?PropertySchemaInterface $itemsSchema): bool
+    private function hasObjectRows(PropertySchemaInterface $itemsSchema): bool
     {
-        return $itemsSchema === null
-            || ($itemsSchema instanceof ObjectSchemaInterface && $itemsSchema->getProperties() !== []);
+        return $itemsSchema instanceof ObjectSchemaInterface && $itemsSchema->getProperties() !== [];
     }
 }

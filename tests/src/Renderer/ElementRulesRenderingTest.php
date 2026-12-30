@@ -27,11 +27,12 @@ use PHPUnit\Framework\Attributes\UsesTrait;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The rule of an element that has elements (a layout, a group, a
- * categorization, a category) is drawn as the rule of a control is: the element
- * carries its rule for the script, it is hidden when its rule hides it, and the
- * controls inside an element whose rule is not active are disabled, so that the
- * browser neither checks nor sends them, as the server skips them.
+ * An element with a rule that has controls (the row of a control, a layout, a
+ * group, a categorization, a category) is a fieldset that carries its rule for
+ * the script: it is disabled while its rule is not active, so that the browser
+ * neither checks nor sends any control inside it (as the server skips them),
+ * and it is hidden when its rule hides it. A label with a rule is hidden when
+ * its rule hides it.
  */
 #[UsesClass(\Derafu\Form\UiSchema\Label::class)]
 #[UsesClass(\Derafu\Form\Data\FieldPath::class)]
@@ -72,7 +73,9 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\Derafu\Form\Renderer\FormTemplatePathProvider::class)]
 #[UsesClass(\Derafu\Form\Renderer\FormTwigExtension::class)]
 #[UsesClass(\Derafu\Form\Renderer\Support\InputActionResolver::class)]
+#[UsesClass(\Derafu\Form\Renderer\Support\UiText::class)]
 #[UsesClass(\Derafu\Form\Renderer\Support\RequiredField::class)]
+#[UsesClass(\Derafu\Form\Renderer\Support\ControlId::class)]
 #[UsesClass(\Derafu\Form\Renderer\WidgetRendererProvider::class)]
 #[UsesClass(\Derafu\Form\Renderer\WidgetRendererRegistry::class)]
 #[UsesClass(\Derafu\Form\Renderer\Widget\RadioWidgetRenderer::class)]
@@ -88,6 +91,11 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\Derafu\Form\UiSchema\VerticalLayout::class)]
 #[UsesClass(\Derafu\Form\Widget\Widget::class)]
 #[UsesClass(\Derafu\Form\Widget\WidgetFactory::class)]
+#[UsesClass(\Derafu\Form\Renderer\Widget\ChipsWidgetRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Widget\CollectionWidgetRenderer::class)]
+#[UsesClass(\Derafu\Form\Schema\ArraySchema::class)]
+#[UsesClass(\Derafu\Form\Schema\ObjectSchema::class)]
+#[UsesClass(\Derafu\Form\Renderer\Widget\CheckboxWidgetRenderer::class)]
 final class ElementRulesRenderingTest extends TestCase
 {
     /**
@@ -105,8 +113,9 @@ final class ElementRulesRenderingTest extends TestCase
      *
      * @param list<array<string, mixed>> $elements
      * @param array<string, mixed> $renderOptions
+     * @param array<string, mixed> $data The data of the other fields.
      */
-    private function document(array $elements, string $flag = '', array $renderOptions = []): HTMLDocument
+    private function document(array $elements, string $flag = '', array $renderOptions = [], array $data = []): HTMLDocument
     {
         $form = Form::fromArray([
             'options' => ['csrf_protection' => false],
@@ -118,13 +127,18 @@ final class ElementRulesRenderingTest extends TestCase
                     'other' => ['type' => 'string'],
                     'check' => ['type' => 'boolean'],
                     'preset' => ['type' => 'string', 'default' => 'yes'],
+                    'tags' => ['type' => 'array', 'items' => ['type' => 'string']],
+                    'items' => ['type' => 'array', 'items' => [
+                        'type' => 'object',
+                        'properties' => ['title' => ['type' => 'string']],
+                    ]],
                 ],
             ],
             'uischema' => [
                 'type' => 'VerticalLayout',
                 'elements' => [['type' => 'Control', 'scope' => '#/properties/flag'], ...$elements],
             ],
-            'data' => ['flag' => $flag],
+            'data' => ['flag' => $flag] + $data,
         ]);
 
         $html = (new FormTestContainer())->getFormRenderer()->render($form, $renderOptions);
@@ -152,6 +166,22 @@ final class ElementRulesRenderingTest extends TestCase
         $this->assertNotNull($element, 'No element with a rule contains the field.');
 
         return $element;
+    }
+
+    /**
+     * Whether the browser sees a control as disabled (HTML): it has its own
+     * `disabled`, or a fieldset that is disabled contains it. The elements that
+     * are drawn have no legend with controls, the only part of a fieldset that
+     * it does not disable.
+     */
+    private function disabled(Element $control): bool
+    {
+        return $control->hasAttribute('disabled') || $control->closest('fieldset[disabled]') !== null;
+    }
+
+    private function isFieldset(Element $element): bool
+    {
+        return $element->localName === 'fieldset';
     }
 
     private function hidden(Element $element): bool
@@ -185,9 +215,10 @@ final class ElementRulesRenderingTest extends TestCase
         $element = $this->ruled($document, 'name');
 
         $this->assertSame(self::rule(), json_decode((string) $element->getAttribute('data-rule'), true));
+        $this->assertTrue($this->isFieldset($element));
         $this->assertTrue($this->hidden($element));
-        $this->assertTrue($element->hasAttribute('data-rule-inactive'));
-        $this->assertTrue($this->input($document, 'name')->hasAttribute('disabled'));
+        $this->assertTrue($element->hasAttribute('disabled'));
+        $this->assertTrue($this->disabled($this->input($document, 'name')));
     }
 
     /**
@@ -200,9 +231,10 @@ final class ElementRulesRenderingTest extends TestCase
         $document = $this->document([$container + ['rule' => self::rule()]], 'yes');
         $element = $this->ruled($document, 'name');
 
+        $this->assertTrue($this->isFieldset($element));
         $this->assertFalse($this->hidden($element));
-        $this->assertFalse($element->hasAttribute('data-rule-inactive'));
-        $this->assertFalse($this->input($document, 'name')->hasAttribute('disabled'));
+        $this->assertFalse($element->hasAttribute('disabled'));
+        $this->assertFalse($this->disabled($this->input($document, 'name')));
     }
 
     /**
@@ -215,9 +247,48 @@ final class ElementRulesRenderingTest extends TestCase
         $document = $this->document([$container + ['rule' => self::rule('ENABLE')]]);
         $element = $this->ruled($document, 'name');
 
+        $this->assertTrue($this->isFieldset($element));
         $this->assertFalse($this->hidden($element));
-        $this->assertTrue($element->hasAttribute('data-rule-inactive'));
-        $this->assertTrue($this->input($document, 'name')->hasAttribute('disabled'));
+        $this->assertTrue($element->hasAttribute('disabled'));
+        $this->assertTrue($this->disabled($this->input($document, 'name')));
+    }
+
+    /**
+     * The controls that a widget draws besides its input: the chips of a field
+     * of chips, and the rows and the buttons of a collection.
+     *
+     * @return array<string, array{array<string, mixed>, array<string, mixed>}>
+     */
+    public static function provideWidgetsWithMoreControls(): array
+    {
+        return [
+            'a field of chips' => [
+                ['type' => 'Control', 'scope' => '#/properties/tags', 'options' => ['type' => 'chips']],
+                ['tags' => ['a', 'b']],
+            ],
+            'a collection' => [
+                ['type' => 'Control', 'scope' => '#/properties/items'],
+                ['items' => [['title' => 'a']]],
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $control
+     * @param array<string, mixed> $data
+     */
+    #[Test]
+    #[DataProvider('provideWidgetsWithMoreControls')]
+    public function shouldDisableEveryControlOfAWidgetInsideAnElementWhoseRuleIsNotActive(array $control, array $data): void
+    {
+        $document = $this->document([['type' => 'Group', 'label' => 'G', 'rule' => self::rule('ENABLE'), 'elements' => [$control]]], '', [], $data);
+        $group = $this->element($document, '[data-rule]');
+
+        $controls = $group->querySelectorAll('input, select, textarea, button');
+        $this->assertGreaterThan(2, count($controls));
+        foreach ($controls as $element) {
+            $this->assertTrue($this->disabled($element), (string) $element->getAttribute('name') . (string) $element->getAttribute('class'));
+        }
     }
 
     #[Test]
@@ -234,8 +305,8 @@ final class ElementRulesRenderingTest extends TestCase
         ]]);
 
         $row = $this->ruled($document, 'name');
-        $this->assertFalse($row->hasAttribute('data-rule-inactive'));
-        $this->assertTrue($this->input($document, 'name')->hasAttribute('disabled'));
+        $this->assertFalse($row->hasAttribute('disabled'));
+        $this->assertTrue($this->disabled($this->input($document, 'name')));
     }
 
     /**
@@ -262,7 +333,6 @@ final class ElementRulesRenderingTest extends TestCase
         $this->assertSame('Note', $element->textContent);
         $this->assertSame(self::rule(), json_decode((string) $element->getAttribute('data-rule'), true));
         $this->assertTrue($this->hidden($element));
-        $this->assertTrue($element->hasAttribute('data-rule-inactive'));
     }
 
     /**
@@ -276,7 +346,6 @@ final class ElementRulesRenderingTest extends TestCase
         $element = $this->element($document, $tag . '[data-rule]');
 
         $this->assertFalse($this->hidden($element));
-        $this->assertFalse($element->hasAttribute('data-rule-inactive'));
     }
 
     /**
@@ -315,17 +384,93 @@ final class ElementRulesRenderingTest extends TestCase
         $element = $this->ruled($document, 'name');
 
         $this->assertFalse($this->hidden($element));
-        $this->assertFalse($this->input($document, 'name')->hasAttribute('disabled'));
+        $this->assertFalse($this->disabled($this->input($document, 'name')));
     }
 
     #[Test]
-    public function shouldMarkTheRowOfAControlWhoseRuleIsNotActive(): void
+    public function shouldDisableTheRowOfAControlWhoseRuleIsNotActive(): void
     {
         $document = $this->document([['type' => 'Control', 'scope' => '#/properties/name', 'rule' => self::rule('ENABLE')]]);
         $row = $this->ruled($document, 'name');
 
-        $this->assertTrue($row->hasAttribute('data-rule-inactive'));
+        $this->assertTrue($this->isFieldset($row));
+        $this->assertTrue($row->hasAttribute('disabled'));
         $this->assertFalse($this->hidden($row));
+        $this->assertTrue($this->disabled($this->input($document, 'name')));
+    }
+
+    /**
+     * Draws a form with the fields `name` (a text) and `shown`, whose control
+     * has the rule, and the property `mode`, that has no control.
+     *
+     * @param array<string, mixed> $condition The condition of the rule.
+     * @param array<string, mixed>|null $data The data of the form.
+     */
+    private function shownField(array $condition, ?array $data): Element
+    {
+        $definition = [
+            'options' => ['csrf_protection' => false],
+            'schema' => [
+                'type' => 'object',
+                'properties' => [
+                    'mode' => ['type' => 'string'],
+                    'name' => ['type' => 'string'],
+                    'shown' => ['type' => 'string'],
+                ],
+            ],
+            'uischema' => [
+                'type' => 'VerticalLayout',
+                'elements' => [
+                    ['type' => 'Control', 'scope' => '#/properties/name'],
+                    ['type' => 'Control', 'scope' => '#/properties/shown', 'rule' => ['effect' => 'SHOW', 'condition' => $condition]],
+                ],
+            ],
+        ];
+        if ($data !== null) {
+            $definition['data'] = $data;
+        }
+
+        $html = (new FormTestContainer())->getFormRenderer()->render(Form::fromArray($definition));
+        $document = HTMLDocument::createFromString('<!DOCTYPE html><html><body>' . $html . '</body></html>', LIBXML_NOERROR);
+        $row = $this->input($document, 'shown')->closest('[data-rule]');
+        $this->assertNotNull($row);
+
+        return $row;
+    }
+
+    #[Test]
+    public function shouldEvaluateARuleOnAPropertyWithoutAControlWithTheDataOfTheForm(): void
+    {
+        $row = $this->shownField(['scope' => '#/properties/mode', 'schema' => ['const' => 'yes']], ['mode' => 'yes']);
+
+        $this->assertFalse($this->hidden($row));
+        $this->assertFalse($this->disabled($row));
+    }
+
+    #[Test]
+    public function shouldEvaluateTheRulesOfAFormWithoutData(): void
+    {
+        $row = $this->shownField(['scope' => '#/properties/mode', 'schema' => ['const' => 'yes']], null);
+
+        $this->assertTrue($this->hidden($row));
+        $this->assertTrue($this->disabled($row));
+    }
+
+    #[Test]
+    public function shouldNotEvaluateATextWithoutAValueAsAnUncheckedCheckbox(): void
+    {
+        $row = $this->shownField(['scope' => '#/properties/name', 'schema' => ['const' => false]], null);
+
+        $this->assertTrue($this->hidden($row));
+        $this->assertTrue($this->disabled($row));
+    }
+
+    #[Test]
+    public function shouldNotDrawAFieldsetForAnElementWithoutARule(): void
+    {
+        $document = $this->document([['type' => 'Group', 'label' => 'G', 'elements' => [['type' => 'Control', 'scope' => '#/properties/name']]]]);
+
+        $this->assertNull($this->input($document, 'name')->closest('fieldset'));
     }
 
     /**
@@ -380,12 +525,13 @@ final class ElementRulesRenderingTest extends TestCase
         $tab = $style === 'horizontal' ? $button->parentElement : $button;
 
         $this->assertSame(self::rule(), json_decode((string) $pane->getAttribute('data-rule'), true));
+        $this->assertTrue($this->isFieldset($pane));
         $this->assertTrue($this->hidden($pane));
-        $this->assertTrue($pane->hasAttribute('data-rule-inactive'));
+        $this->assertTrue($pane->hasAttribute('disabled'));
         $this->assertNotNull($tab);
         $this->assertTrue($this->hidden($tab));
-        $this->assertTrue($this->input($document, 'name')->hasAttribute('disabled'));
-        $this->assertFalse($this->input($document, 'other')->hasAttribute('disabled'));
+        $this->assertTrue($this->disabled($this->input($document, 'name')));
+        $this->assertFalse($this->disabled($this->input($document, 'other')));
     }
 
     #[Test]
@@ -413,7 +559,7 @@ final class ElementRulesRenderingTest extends TestCase
         $this->assertNotNull($tab);
         $this->assertFalse($this->hidden($tab));
         $this->assertStringContainsString('active', (string) $button->getAttribute('class'));
-        $this->assertTrue($this->element($document, '#first')->hasAttribute('data-rule-inactive'));
-        $this->assertTrue($this->input($document, 'name')->hasAttribute('disabled'));
+        $this->assertTrue($this->element($document, '#first')->hasAttribute('disabled'));
+        $this->assertTrue($this->disabled($this->input($document, 'name')));
     }
 }

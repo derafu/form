@@ -21,6 +21,7 @@ use Derafu\Form\Contract\Renderer\ElementRendererRegistryInterface;
 use Derafu\Form\Contract\Renderer\FormRendererInterface;
 use Derafu\Form\Contract\Renderer\WidgetRendererRegistryInterface;
 use Derafu\Form\Contract\UiSchema\UiSchemaElementInterface;
+use Derafu\Form\Renderer\Support\ControlId;
 use Derafu\Form\Renderer\Support\RequiredField;
 use Derafu\Renderer\Contract\RendererInterface;
 use Derafu\Translation\Exception\Core\TranslatableLogicException as LogicException;
@@ -72,6 +73,7 @@ final class FormRenderer implements FormRendererInterface
 
         $context = [
             'form' => $form,
+            'form_attributes' => $form->getOptions()?->getAttributes()->toArray() ?? [],
             'options' => $options,
         ];
 
@@ -113,6 +115,7 @@ final class FormRenderer implements FormRendererInterface
                 ?? $field->getProperty()->getName()
             ,
             'options' => $options,
+            'control_id' => ControlId::of($field, $options),
             'is_required' => RequiredField::isMarked($field),
             'hide_required_asterisk' => ($options['hide_required_asterisk'] ?? $field->isRequiredAsteriskHidden()) === true,
         ];
@@ -367,13 +370,22 @@ final class FormRenderer implements FormRendererInterface
         FormInterface $form,
         array $options = []
     ): string {
-        if (empty($form->getErrors())) {
+        // The errors of a hidden field are errors of the form: nothing of the
+        // field is seen.
+        $errors = $form->getErrors();
+        foreach ($form->getFields() as $field) {
+            if ($field->getWidget()->getType() === 'hidden') {
+                array_push($errors, ...$this->resolveErrors($field));
+            }
+        }
+
+        if ($errors === []) {
             return '';
         }
 
         $context = [
             'form' => $form,
-            'errors' => $form->getErrors(),
+            'errors' => $errors,
             'options' => $options,
         ];
 

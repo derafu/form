@@ -15,8 +15,10 @@ namespace Derafu\TestsForm\Renderer;
 use Derafu\Form\Form;
 use Derafu\Form\Renderer\FormRenderer;
 use Derafu\Form\Renderer\Widget\ChipsWidgetRenderer;
+use Derafu\Form\Translation\FormTranslationResourceProvider;
 use Derafu\TestsForm\Fixture\FormTestContainer;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException;
+use Derafu\Translation\TranslatorFactory;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
@@ -54,7 +56,9 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\Derafu\Form\Renderer\FormTemplatePathProvider::class)]
 #[UsesClass(\Derafu\Form\Renderer\FormTwigExtension::class)]
 #[UsesClass(\Derafu\Form\Renderer\Support\InputActionResolver::class)]
+#[UsesClass(\Derafu\Form\Renderer\Support\UiText::class)]
 #[UsesClass(\Derafu\Form\Renderer\Support\RequiredField::class)]
+#[CoversClass(\Derafu\Form\Renderer\Support\ControlId::class)]
 #[UsesClass(\Derafu\Form\Renderer\WidgetRendererProvider::class)]
 #[UsesClass(\Derafu\Form\Renderer\WidgetRendererRegistry::class)]
 #[UsesClass(\Derafu\Form\Renderer\Widget\RadioWidgetRenderer::class)]
@@ -73,6 +77,9 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\Derafu\Form\Renderer\Element\GroupRenderer::class)]
 #[UsesClass(\Derafu\Form\Renderer\Element\HorizontalLayoutRenderer::class)]
 #[UsesClass(\Derafu\Form\Renderer\Element\LabelRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Widget\CollectionWidgetRenderer::class)]
+#[UsesClass(\Derafu\Form\Translation\FormTranslationResourceProvider::class)]
+#[UsesClass(\Derafu\Form\Renderer\Widget\CheckboxWidgetRenderer::class)]
 final class ChipsWidgetRenderingTest extends TestCase
 {
     /**
@@ -163,11 +170,84 @@ final class ChipsWidgetRenderingTest extends TestCase
     }
 
     #[Test]
+    public function theButtonOfEachChipSaysWhichChipItRemoves(): void
+    {
+        $html = html_entity_decode($this->widget(false, ['php', 'json']));
+
+        $this->assertSame(2, preg_match_all('#<button[^>]* aria-label="([^"]*)" title="([^"]*)"#', $html, $buttons));
+        $this->assertSame(['Remove php', 'Remove json'], $buttons[1]);
+        $this->assertSame(['Remove php', 'Remove json'], $buttons[2]);
+        $this->assertStringContainsString(' data-remove-label="Remove {value}"', $html);
+    }
+
+    #[Test]
+    public function theButtonsOfTheChipsAreInTheLanguageOfTheTranslator(): void
+    {
+        $field = $this->form(false)->getField('tags');
+        $this->assertNotNull($field);
+        $field->setData(['php']);
+        $renderer = new ChipsWidgetRenderer(
+            TranslatorFactory::create('en', [], [new FormTranslationResourceProvider()]),
+            'es'
+        );
+
+        $html = html_entity_decode($renderer->render($field, ['renderer' => (new FormTestContainer())->getFormRenderer()]));
+
+        $this->assertMatchesRegularExpression('#<button[^>]* aria-label="Quitar php" title="Quitar php"#', $html);
+        $this->assertStringContainsString(' data-remove-label="Quitar {value}"', $html);
+    }
+
+    #[Test]
     public function theClassOfTheWidgetIsAddedToTheClassOfTheInput(): void
     {
         $html = $this->widget(false, null, [], ['widget_class' => 'my-tags']);
 
         $this->assertStringContainsString(' class="derafu-form-chips-input border-0 flex-grow-1 my-tags"', $this->input($html));
+    }
+
+    #[Test]
+    public function theLabelOfTheFieldPointsToTheInputWhereTheTextsAreWritten(): void
+    {
+        $field = $this->form(false)->getField('tags');
+        $this->assertNotNull($field);
+
+        $html = (new FormTestContainer())->getFormRenderer()->renderRow($field);
+
+        $this->assertSame(1, preg_match('#<label[^>]* for="([^"]+)"#', $html, $label));
+        $this->assertMatchesRegularExpression('#id="' . preg_quote($label[1] ?? '', '#') . '"#', $this->input($html));
+    }
+
+    #[Test]
+    public function thePlaceholderOfTheControlIsThePlaceholderOfTheInput(): void
+    {
+        $form = Form::fromArray([
+            'options' => ['csrf_protection' => false],
+            'schema' => ['type' => 'object', 'properties' => ['tags' => ['type' => 'array', 'items' => ['type' => 'string']]]],
+            'uischema' => [
+                'type' => 'VerticalLayout',
+                'elements' => [[
+                    'type' => 'Control',
+                    'scope' => '#/properties/tags',
+                    'options' => ['type' => 'chips', 'placeholder' => 'Write a tag'],
+                ]],
+            ],
+        ]);
+        $field = $form->getField('tags');
+        $this->assertNotNull($field);
+
+        $html = (new FormTestContainer())->getFormRenderer()->renderWidget($field);
+
+        $this->assertStringContainsString(' placeholder="Write a tag"', $this->input($html));
+    }
+
+    #[Test]
+    public function theAttributesOfTheOptionsAreAttributesOfTheInput(): void
+    {
+        $html = $this->widget(false, null, [], ['attr' => ['data-x' => 'y', 'autocomplete' => 'on']]);
+
+        $this->assertStringContainsString(' data-x="y"', $this->input($html));
+        $this->assertStringContainsString(' autocomplete="on"', $this->input($html));
+        $this->assertStringNotContainsString('autocomplete="off"', $this->input($html));
     }
 
     #[Test]

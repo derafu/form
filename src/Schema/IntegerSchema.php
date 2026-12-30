@@ -25,37 +25,37 @@ final class IntegerSchema extends AbstractPropertySchema implements IntegerSchem
     /**
      * The exclusive maximum value.
      *
-     * @var int|null
+     * @var int|float|null
      */
-    protected ?int $exclusiveMaximum = null;
+    protected int|float|null $exclusiveMaximum = null;
 
     /**
      * The exclusive minimum value.
      *
-     * @var int|null
+     * @var int|float|null
      */
-    protected ?int $exclusiveMinimum = null;
+    protected int|float|null $exclusiveMinimum = null;
 
     /**
      * The maximum value.
      *
-     * @var int|null
+     * @var int|float|null
      */
-    protected ?int $maximum = null;
+    protected int|float|null $maximum = null;
 
     /**
      * The minimum value.
      *
-     * @var int|null
+     * @var int|float|null
      */
-    protected ?int $minimum = null;
+    protected int|float|null $minimum = null;
 
     /**
      * The divisor for the value.
      *
-     * @var int|null
+     * @var int|float|null
      */
-    protected ?int $multipleOf = null;
+    protected int|float|null $multipleOf = null;
 
     /**
      * {@inheritDoc}
@@ -68,7 +68,7 @@ final class IntegerSchema extends AbstractPropertySchema implements IntegerSchem
     /**
      * {@inheritDoc}
      */
-    public function getExclusiveMaximum(): ?int
+    public function getExclusiveMaximum(): int|float|null
     {
         return $this->exclusiveMaximum;
     }
@@ -76,7 +76,7 @@ final class IntegerSchema extends AbstractPropertySchema implements IntegerSchem
     /**
      * {@inheritDoc}
      */
-    public function setExclusiveMaximum(int $exclusiveMaximum): static
+    public function setExclusiveMaximum(int|float $exclusiveMaximum): static
     {
         $this->exclusiveMaximum = $exclusiveMaximum;
         return $this;
@@ -85,7 +85,7 @@ final class IntegerSchema extends AbstractPropertySchema implements IntegerSchem
     /**
      * {@inheritDoc}
      */
-    public function getExclusiveMinimum(): ?int
+    public function getExclusiveMinimum(): int|float|null
     {
         return $this->exclusiveMinimum;
     }
@@ -93,7 +93,7 @@ final class IntegerSchema extends AbstractPropertySchema implements IntegerSchem
     /**
      * {@inheritDoc}
      */
-    public function setExclusiveMinimum(int $exclusiveMinimum): static
+    public function setExclusiveMinimum(int|float $exclusiveMinimum): static
     {
         $this->exclusiveMinimum = $exclusiveMinimum;
         return $this;
@@ -102,7 +102,7 @@ final class IntegerSchema extends AbstractPropertySchema implements IntegerSchem
     /**
      * {@inheritDoc}
      */
-    public function getMaximum(): ?int
+    public function getMaximum(): int|float|null
     {
         return $this->maximum;
     }
@@ -110,7 +110,7 @@ final class IntegerSchema extends AbstractPropertySchema implements IntegerSchem
     /**
      * {@inheritDoc}
      */
-    public function setMaximum(int $maximum): static
+    public function setMaximum(int|float $maximum): static
     {
         $this->maximum = $maximum;
         return $this;
@@ -119,7 +119,7 @@ final class IntegerSchema extends AbstractPropertySchema implements IntegerSchem
     /**
      * {@inheritDoc}
      */
-    public function getMinimum(): ?int
+    public function getMinimum(): int|float|null
     {
         return $this->minimum;
     }
@@ -127,7 +127,7 @@ final class IntegerSchema extends AbstractPropertySchema implements IntegerSchem
     /**
      * {@inheritDoc}
      */
-    public function setMinimum(int $minimum): static
+    public function setMinimum(int|float $minimum): static
     {
         $this->minimum = $minimum;
         return $this;
@@ -136,7 +136,7 @@ final class IntegerSchema extends AbstractPropertySchema implements IntegerSchem
     /**
      * {@inheritDoc}
      */
-    public function getMultipleOf(): ?int
+    public function getMultipleOf(): int|float|null
     {
         return $this->multipleOf;
     }
@@ -144,7 +144,7 @@ final class IntegerSchema extends AbstractPropertySchema implements IntegerSchem
     /**
      * {@inheritDoc}
      */
-    public function setMultipleOf(int $multipleOf): static
+    public function setMultipleOf(int|float $multipleOf): static
     {
         $this->multipleOf = $multipleOf;
         return $this;
@@ -243,23 +243,23 @@ final class IntegerSchema extends AbstractPropertySchema implements IntegerSchem
 
         // Set integer-specific properties.
         if ($def->exclusiveMaximum !== null) {
-            $schema->setExclusiveMaximum((int)$def->exclusiveMaximum);
+            $schema->setExclusiveMaximum($def->exclusiveMaximum);
         }
 
         if ($def->exclusiveMinimum !== null) {
-            $schema->setExclusiveMinimum((int)$def->exclusiveMinimum);
+            $schema->setExclusiveMinimum($def->exclusiveMinimum);
         }
 
         if ($def->maximum !== null) {
-            $schema->setMaximum((int)$def->maximum);
+            $schema->setMaximum($def->maximum);
         }
 
         if ($def->minimum !== null) {
-            $schema->setMinimum((int)$def->minimum);
+            $schema->setMinimum($def->minimum);
         }
 
         if ($def->multipleOf !== null) {
-            $schema->setMultipleOf((int)$def->multipleOf);
+            $schema->setMultipleOf($def->multipleOf);
         }
 
         return $schema;

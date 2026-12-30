@@ -53,6 +53,7 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\Derafu\Form\Renderer\FormTwigExtension::class)]
 #[UsesClass(\Derafu\Form\Renderer\Support\InputActionResolver::class)]
 #[UsesClass(\Derafu\Form\Renderer\Support\RequiredField::class)]
+#[UsesClass(\Derafu\Form\Renderer\Support\ControlId::class)]
 #[UsesClass(\Derafu\Form\Renderer\WidgetRendererProvider::class)]
 #[UsesClass(\Derafu\Form\Renderer\WidgetRendererRegistry::class)]
 #[UsesClass(\Derafu\Form\Renderer\Widget\RadioWidgetRenderer::class)]
@@ -72,6 +73,9 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\Derafu\Form\Renderer\Element\HorizontalLayoutRenderer::class)]
 #[UsesClass(\Derafu\Form\Renderer\Support\RuleOptions::class)]
 #[UsesClass(\Derafu\Form\Renderer\Element\LabelRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Widget\ChipsWidgetRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Widget\CollectionWidgetRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Widget\CheckboxWidgetRenderer::class)]
 final class FormRendererPartsTest extends TestCase
 {
     /**
@@ -120,6 +124,17 @@ final class FormRendererPartsTest extends TestCase
         $this->assertStringContainsString('method="put"', $html);
         $this->assertStringContainsString('action="/save"', $html);
         $this->assertStringContainsString('<input type="hidden" name="_method" value="PUT">', $html);
+    }
+
+    #[Test]
+    public function shouldOpenAFormWithoutOptions(): void
+    {
+        $definition = $this->form();
+        $form = new Form($definition->getSchema(), $definition->getUiSchema());
+
+        $html = $this->renderer()->renderStart($form);
+
+        $this->assertMatchesRegularExpression('#^\s*<form method="POST" action="" enctype="application/x-www-form-urlencoded">\s*$#', $html);
     }
 
     #[Test]

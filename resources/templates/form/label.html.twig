@@ -2,14 +2,20 @@
    This template renders the label of a field.
    It assumes that the 'field' variable is available and contains the field object.
    The 'label' variable contains the label text (it may come from the control or be overridden).
+   The 'control_id' variable is the id of the control of the field, that the label points to.
+   The label of a field of several controls (a group of radios or checkboxes, a collection) is the legend of the fieldset of the group: a label of HTML points to one control.
    The 'is_required' variable says if the field is shown as required, and 'hide_required_asterisk' if its asterisk is hidden.
 #}
 
 {% set label_attr = options.label_attr|default({}) %}
 {% set label_class = '' %}
 
+{% set is_group = field.widget.type in ['checkboxes', 'radio', 'collection'] %}
+
 {# Assign label class based on widget type. #}
-{% if field.widget.type in ['checkbox', 'radio'] %}
+{% if is_group %}
+    {% set label_class = 'col-form-label' %}
+{% elseif field.widget.type == 'checkbox' %}
     {% set label_class = 'form-check-label' %}
 {% elseif not (options.floating_labels|default(false)) %}
     {% set label_class = 'form-label' %}
@@ -25,8 +31,8 @@
 {% endif %}
 
 {# Build the HTML attributes for the label. #}
-{% set final_attr = {
-    'for': field.name ~ '_field'
+{% set final_attr = is_group ? {} : {
+    'for': control_id
 } %}
 
 {% if label_class is not empty %}
@@ -53,4 +59,8 @@
     : ''
 %}
 
+{% if is_group %}
+<legend{{ attr_string|raw }}>{{ label|raw }}{{ required_marker|raw }}</legend>
+{% else %}
 <label{{ attr_string|raw }}>{{ label|raw }}{{ required_marker|raw }}</label>
+{% endif %}

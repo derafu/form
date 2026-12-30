@@ -17,6 +17,7 @@ use Derafu\Form\Contract\FormFieldInterface;
 use Derafu\Form\Contract\Renderer\FormRendererInterface;
 use Derafu\Form\Contract\Renderer\WidgetRendererInterface;
 use Derafu\Form\Contract\Schema\ArraySchemaInterface;
+use Derafu\Form\Renderer\Support\ControlId;
 use Derafu\Form\Renderer\Support\RequiredField;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException as InvalidArgumentException;
 use Derafu\Value\ValueType;
@@ -49,6 +50,14 @@ final class SelectWidgetRenderer implements WidgetRendererInterface
 
         $property = $field->getProperty();
         $control = $field->getControl();
+
+        // The choices in groups are drawn by the widget of checkboxes only.
+        if (array_key_exists('choice_groups', $options)) {
+            throw new InvalidArgumentException([
+                'The control "{scope}" has its choices in groups, which only the widget of checkboxes draws.',
+                'scope' => $control->getScope(),
+            ]);
+        }
 
         // Determine if there are errors.
         $hasErrors = !$field->isValid();
@@ -86,7 +95,7 @@ final class SelectWidgetRenderer implements WidgetRendererInterface
 
         // Build HTML attributes for the select.
         $attrs = [
-            'id' => $name . '_field',
+            'id' => ControlId::of($field, $options),
             'name' => $name,
             'class' => $widgetClass,
         ];

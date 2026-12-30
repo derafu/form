@@ -67,7 +67,9 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\Derafu\Form\Renderer\FormTemplatePathProvider::class)]
 #[UsesClass(\Derafu\Form\Renderer\FormTwigExtension::class)]
 #[UsesClass(\Derafu\Form\Renderer\Support\InputActionResolver::class)]
+#[UsesClass(\Derafu\Form\Renderer\Support\UiText::class)]
 #[UsesClass(\Derafu\Form\Renderer\Support\RequiredField::class)]
+#[UsesClass(\Derafu\Form\Renderer\Support\ControlId::class)]
 #[UsesClass(\Derafu\Form\Renderer\WidgetRendererProvider::class)]
 #[UsesClass(\Derafu\Form\Renderer\WidgetRendererRegistry::class)]
 #[UsesClass(\Derafu\Form\Renderer\Widget\RadioWidgetRenderer::class)]
@@ -83,6 +85,9 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\Derafu\Form\Widget\Widget::class)]
 #[UsesClass(\Derafu\Form\Widget\WidgetFactory::class)]
 #[UsesClass(\Derafu\Form\Renderer\Support\RuleOptions::class)]
+#[UsesClass(\Derafu\Form\Renderer\Widget\ChipsWidgetRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Widget\CollectionWidgetRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Widget\CheckboxWidgetRenderer::class)]
 final class ElementRenderersTest extends TestCase
 {
     /**
@@ -294,18 +299,13 @@ final class ElementRenderersTest extends TestCase
     {
         $html = $this->html([$this->ruled($effect)]);
 
-        $this->assertSame($hidden, str_contains($html, 'd-none'), 'The row is hidden.');
-        $this->assertSame($disabled, (bool) preg_match('~<input[^>]*name="name"[^>]*\bdisabled\b~', $html), 'The input is disabled.');
-        $this->assertStringContainsString('data-rule=', $html);
-    }
-
-    #[Test]
-    public function shouldKeepTheAttributesOfTheOptionsOfAFieldThatIsDisabledByARule(): void
-    {
-        $html = $this->html([$this->ruled('SHOW')], ['attr' => ['data-x' => 'y']]);
-
-        $this->assertMatchesRegularExpression('~<input[^>]*name="name"[^>]*\bdata-x="y"~', $html);
-        $this->assertMatchesRegularExpression('~<input[^>]*name="name"[^>]*\bdisabled\b~', $html);
+        // The row is a fieldset that carries the rule, and that disables the
+        // field while its rule is not active.
+        $this->assertSame(1, preg_match('~<fieldset class="mb-3[^"]*"[^>]*\bdata-rule="[^"]*"[^>]*>~', $html, $matches));
+        $row = $matches[0] ?? '';
+        $this->assertSame($hidden, str_contains($row, 'd-none'), 'The row is hidden.');
+        $this->assertSame($disabled, (bool) preg_match('~\sdisabled[\s>]~', $row), 'The row is disabled.');
+        $this->assertDoesNotMatchRegularExpression('~<input[^>]*name="name"[^>]*\bdisabled\b~', $html);
     }
 
     #[Test]

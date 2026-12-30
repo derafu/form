@@ -1,0 +1,47 @@
+{
+    "meta": {
+        "name": "Required fields in panels",
+        "description": "A required field in a collapsed group of the second tab, and a required field in a tab that is shown only when the box is checked."
+    },
+    "form": {
+        "schema": {
+            "type": "object",
+            "required": ["deep", "hidden_required"],
+            "properties": {
+                "show": {"type": "boolean", "title": "Show the last tab"},
+                "first": {"type": "string", "title": "First"},
+                "deep": {"type": "string", "title": "Deep"},
+                "hidden_required": {"type": "string", "title": "Required in the last tab"}
+            }
+        },
+        "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+                {"type": "Control", "scope": "#/properties/show"},
+                {
+                    "type": "Categorization",
+                    "elements": [
+                        {"type": "Category", "label": "First", "elements": [{"type": "Control", "scope": "#/properties/first"}]},
+                        {
+                            "type": "Category",
+                            "label": "Second",
+                            "elements": [{
+                                "type": "Group",
+                                "label": "Details",
+                                "options": {"collapsible": true, "collapsed": true},
+                                "elements": [{"type": "Control", "scope": "#/properties/deep"}]
+                            }]
+                        },
+                        {
+                            "type": "Category",
+                            "label": "Last",
+                            "rule": {"effect": "SHOW", "condition": {"scope": "#/properties/show", "schema": {"const": true}}},
+                            "elements": [{"type": "Control", "scope": "#/properties/hidden_required"}]
+                        }
+                    ]
+                }
+            ]
+        },
+        "data": {"first": "a"}
+    }
+}

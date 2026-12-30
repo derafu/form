@@ -19,6 +19,9 @@ declare(strict_types=1);
  * - `/`: the list of the examples.
  * - `/{code}`: an example (`/chips`). A form that is sent is processed, and the
  *   page shows it again with its errors, and the processed data.
+ * - `/browser/{name}`: a form of `tests/fixtures/browser/`, which the tests of
+ *   the browser use for what the examples do not show (the widgets inside the
+ *   elements with a rule), as an example is shown.
  * - `/js/{file}`: the scripts of the package.
  * - `/api/playground/form/{code}`: the data that the cascade example asks for.
  */
@@ -67,7 +70,14 @@ Example::setFormFactory(new FormFactory());
 /**
  * The example of a code, or a 404 when there is none.
  */
-$find = static function (string $code) use ($send): Example {
+$find = static function (string $code) use ($send, $root): Example {
+    if (preg_match('#^browser/([a-z_]+)$#', $code, $matches) === 1) {
+        $file = $root . '/tests/fixtures/browser/' . $matches[1] . '.json';
+        is_file($file) || $send(404, 'text/plain; charset=utf-8', sprintf('Form "%s" not found.', $matches[1]));
+
+        return new Example($file);
+    }
+
     try {
         return Example::find($code);
     } catch (InvalidArgumentException) {
@@ -196,8 +206,10 @@ if ($code === '') {
     $definition = $example->getForm()->toJsonFormDefinition();
 
     $title = $example->getName();
-    $previous = $example->getPrevious();
-    $next = $example->getNext();
+    // A form of the tests of the browser is not among the examples.
+    $isExample = !str_starts_with($code, 'browser/');
+    $previous = $isExample ? $example->getPrevious() : null;
+    $next = $isExample ? $example->getNext() : null;
     $body = '<nav class="d-flex justify-content-between mb-4">'
         . '<a href="/">All the examples</a><span>'
         . ($previous !== null ? '<a href="/' . $e($previous->getCode()) . '">&larr; ' . $e($previous->getName()) . '</a>' : '')
@@ -264,6 +276,7 @@ $cdn = 'https://cdn.jsdelivr.net/npm';
 <script type="module">
     import { CollectionWidget } from '/js/collection-widget.js';
     import { ChipsInput } from '/js/chips-input.js';
+    import { CheckboxesWidget } from '/js/checkboxes-widget.js';
     import { RangeInput } from '/js/range-input.js';
     import { UiSchemaRules } from '/js/ui-schema-rules.js';
     import { UiSchemaCascade } from '/js/ui-schema-cascade.js';
@@ -287,6 +300,7 @@ $cdn = 'https://cdn.jsdelivr.net/npm';
     document.addEventListener('DOMContentLoaded', () => {
         CollectionWidget.init();
         ChipsInput.init();
+        CheckboxesWidget.init();
         RangeInput.init();
         UiSchemaRules.init();
         UiSchemaCascade.init();

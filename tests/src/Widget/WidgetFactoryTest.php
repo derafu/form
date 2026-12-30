@@ -161,6 +161,11 @@ final class WidgetFactoryTest extends TestCase
             'an array of items without choices' => [$array(['type' => 'string']), [], 'collection'],
             'an array without items, a text with its JSON' => [['type' => 'array'], [], 'text'],
             'an object' => [['type' => 'object', 'properties' => ['x' => ['type' => 'string']]], [], 'compound'],
+            'an array of texts as chips' => [$array(['type' => 'string']), ['options' => ['type' => 'chips']], 'chips'],
+            'a text whose control has a format, that is for a type without widget' => [$text, ['options' => ['format' => 'checkbox']], 'text'],
+            'a hidden text' => [$text, ['options' => ['type' => 'hidden']], 'hidden'],
+            'a hidden integer' => [['type' => 'integer'], ['options' => ['type' => 'hidden']], 'hidden'],
+            'a hidden array without items' => [['type' => 'array'], ['options' => ['type' => 'hidden']], 'hidden'],
         ];
     }
 

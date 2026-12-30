@@ -27,7 +27,10 @@ function chipsInputOf(target) {
  * the field, or that is over the maximum of the field is not added. Backspace
  * in the empty input removes the last chip.
  *
- * Each chip has a hidden input (`name[]`), as the server draws it.
+ * Each chip has a hidden input (`name[]`) and a button that removes it, whose
+ * name says which chip it removes, as the server draws them. When a chip
+ * is added or removed, the input sends the event `change`, as a control does
+ * when its value changes (the rules of the form follow it).
  *
  * The events are listened to in the document, so a field of chips that is added
  * to the page later (the row that is added to a collection) works too.
@@ -57,8 +60,7 @@ export const ChipsInput = {
                 } else if (event.key === 'Backspace' && input.value === '') {
                     const chips = widget.querySelectorAll('.derafu-form-chip');
                     if (chips.length > 0) {
-                        chips[chips.length - 1].remove();
-                        ChipsInput.update(widget);
+                        ChipsInput.remove(chips[chips.length - 1].querySelector('button'));
                     }
                 }
             });
@@ -126,12 +128,18 @@ export const ChipsInput = {
         remove.type = 'button';
         remove.className = 'btn-close btn-close-white ms-1';
         remove.style.fontSize = '.6em';
-        remove.setAttribute('aria-label', '×');
+        // The name of the button says which chip it removes: the server gives
+        // it with the placeholder {value} (a function, so that a "$" in the
+        // text is kept as it is).
+        const name = (widget.dataset.removeLabel ?? '').replaceAll('{value}', () => value);
+        remove.setAttribute('aria-label', name);
+        remove.title = name;
         remove.addEventListener('click', () => ChipsInput.remove(remove));
 
         chip.append(label, hidden, remove);
         widget.insertBefore(chip, widget.querySelector('.derafu-form-chips-input'));
         ChipsInput.update(widget);
+        ChipsInput.changed(widget);
 
         return true;
     },
@@ -145,6 +153,17 @@ export const ChipsInput = {
         const widget = button.closest('.derafu-form-chips-widget');
         button.closest('.derafu-form-chip').remove();
         ChipsInput.update(widget);
+        ChipsInput.changed(widget);
+    },
+
+    /**
+     * Sends the event `change` from the input of a field whose chips changed.
+     *
+     * @param {HTMLElement} widget - The field of chips.
+     */
+    changed(widget) {
+        widget.querySelector('.derafu-form-chips-input')
+            .dispatchEvent(new Event('change', { bubbles: true }));
     },
 
     /**

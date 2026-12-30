@@ -29,6 +29,7 @@ use Symfony\Component\Translation\Translator;
  * real field of a form.
  */
 #[CoversClass(InputActionResolver::class)]
+#[CoversClass(\Derafu\Form\Renderer\Support\UiText::class)]
 #[UsesClass(FormTranslationResourceProvider::class)]
 #[UsesClass(\Derafu\Form\Abstract\AbstractPropertySchema::class)]
 #[UsesClass(\Derafu\Form\Abstract\AbstractUiSchemaElement::class)]

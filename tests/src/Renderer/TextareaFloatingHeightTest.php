@@ -70,6 +70,7 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(ChoicesShorthand::class)]
 #[UsesClass(FormDefinition::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\Support\RequiredField::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\Support\ControlId::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Options\FormAttributes::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Schema\SchemaGuesser::class)]
 #[UsesClass(\Derafu\Form\Renderer\Element\CategorizationRenderer::class)]
@@ -77,6 +78,9 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\Derafu\Form\Renderer\Element\HorizontalLayoutRenderer::class)]
 #[UsesClass(\Derafu\Form\Renderer\Element\VerticalLayoutRenderer::class)]
 #[UsesClass(\Derafu\Form\Renderer\Element\LabelRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Widget\ChipsWidgetRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Widget\CollectionWidgetRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Widget\CheckboxWidgetRenderer::class)]
 final class TextareaFloatingHeightTest extends TestCase
 {
     /**

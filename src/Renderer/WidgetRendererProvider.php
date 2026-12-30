@@ -21,12 +21,27 @@ use Derafu\Form\Renderer\Widget\RadioWidgetRenderer;
 use Derafu\Form\Renderer\Widget\SelectWidgetRenderer;
 use Derafu\Form\Renderer\Widget\SliderWidgetRenderer;
 use Derafu\Form\Renderer\Widget\TextareaWidgetRenderer;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * Widget renderer provider.
  */
 final class WidgetRendererProvider implements WidgetRendererProviderInterface
 {
+    /**
+     * Constructor.
+     *
+     * @param TranslatorInterface|null $translator The translator of the texts
+     * of the widgets (the names of their buttons), or `null` for English.
+     * @param string|null $locale The locale of the texts, or `null` for the
+     * one of the translator.
+     */
+    public function __construct(
+        private readonly ?TranslatorInterface $translator = null,
+        private readonly ?string $locale = null,
+    ) {
+    }
+
     /**
      * {@inheritDoc}
      */
@@ -56,12 +71,12 @@ final class WidgetRendererProvider implements WidgetRendererProviderInterface
             'url' => new InputWidgetRenderer('url'),
             'week' => new InputWidgetRenderer('week'),
             'textarea' => new TextareaWidgetRenderer(),
-            'checkboxes' => new CheckboxWidgetRenderer(),
-            'collection' => new CollectionWidgetRenderer(),
+            'checkboxes' => new CheckboxWidgetRenderer($this->translator, $this->locale),
+            'collection' => new CollectionWidgetRenderer($this->translator, $this->locale),
             'select' => new SelectWidgetRenderer(),
             'radio' => new RadioWidgetRenderer(),
             'slider' => new SliderWidgetRenderer(),
-            'chips' => new ChipsWidgetRenderer(),
+            'chips' => new ChipsWidgetRenderer($this->translator, $this->locale),
         ];
     }
 }

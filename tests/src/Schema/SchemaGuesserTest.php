@@ -90,6 +90,9 @@ use stdClass;
 #[UsesClass(\Derafu\Form\Options\FormAttributes::class)]
 #[UsesClass(\Derafu\Form\Schema\IntegerSchema::class)]
 #[UsesClass(\Derafu\Form\Schema\NumberSchema::class)]
+#[UsesClass(\Derafu\Form\Schema\ArraySchema::class)]
+#[UsesClass(\Derafu\Form\Schema\BooleanSchema::class)]
+#[UsesClass(\Derafu\Form\Schema\ObjectSchema::class)]
 final class SchemaGuesserTest extends TestCase
 {
     /**
@@ -194,6 +197,16 @@ final class SchemaGuesserTest extends TestCase
         $this->assertSame(['type' => 'string', 'pattern' => '^[A-Z]+$'], $guesser->guess('ABC'));
         $this->assertSame(['type' => 'string', 'pattern' => '^[a-z]+$'], $guesser->guess('abc'));
         $this->assertSame(['type' => 'string'], $guesser->guess('abc1'));
+    }
+
+    #[Test]
+    public function shouldNotTakeACandidateWhoseRulesCanNotCastOrTransformTheText(): void
+    {
+        foreach ([['type' => 'integer'], ['type' => 'number'], ['type' => 'boolean'], ['type' => 'array'], ['type' => 'object']] as $candidate) {
+            $guesser = new SchemaGuesser(candidates: [$candidate]);
+
+            $this->assertSame(['type' => 'string'], $guesser->guess('abc'), (string) json_encode($candidate));
+        }
     }
 
     #[Test]

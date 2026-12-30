@@ -84,12 +84,15 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(ChoicesShorthand::class)]
 #[UsesClass(FormDefinition::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\Support\RequiredField::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\Support\ControlId::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Options\FormAttributes::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Schema\SchemaGuesser::class)]
 #[UsesClass(\Derafu\Form\Renderer\Element\CategorizationRenderer::class)]
 #[UsesClass(\Derafu\Form\Renderer\Element\HorizontalLayoutRenderer::class)]
 #[UsesClass(\Derafu\Form\Renderer\Element\VerticalLayoutRenderer::class)]
 #[UsesClass(\Derafu\Form\Renderer\Support\RuleOptions::class)]
+#[UsesClass(\Derafu\Form\Renderer\Widget\ChipsWidgetRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Widget\CheckboxWidgetRenderer::class)]
 final class RendererOptionsTest extends TestCase
 {
     /**
@@ -142,6 +145,14 @@ final class RendererOptionsTest extends TestCase
             'floating_labels that is not a boolean' => [
                 [], [], ['floating_labels' => 'yes'],
                 'The key "floating_labels" must be of type bool, string given.',
+            ],
+            'a type of the control that is not a type of an input' => [
+                [], ['options' => ['type' => 'html']], [],
+                'The type "html" of the control "#/properties/field" is not a type of an input.',
+            ],
+            'an id of the control that is not a string' => [
+                [], [], ['attr' => ['id' => 5]],
+                'The key "attr.id" must be of type string, int given.',
             ],
             'label that is not a string' => [
                 [], [], ['label' => 5],

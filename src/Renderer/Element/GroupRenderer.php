@@ -73,17 +73,17 @@ final class GroupRenderer implements ElementRendererInterface
         $groupOptions = array_merge($options, $element->getOptions());
         $elementsOptions = ArrayReader::fromArray($groupOptions)->getListOf('elements_options', ValueType::map()) ?? [];
 
-        // The rule of the group, that applies to the elements inside it.
+        // The rule of the group: the group carries it, and it disables (and
+        // hides) the elements inside it while it is not active.
         $ruleOptions = RuleOptions::of($element, $form, $this->ruleEvaluator);
-        $childOptions = RuleOptions::forChildren($options, $ruleOptions);
 
         foreach ($childElements as $elementIndex => $childElement) {
             // Check if there are element-specific options.
-            $elementOptions = $childOptions;
+            $elementOptions = $options;
 
             // Get options for this element if available (using its index).
             if (isset($elementsOptions[$elementIndex])) {
-                $elementOptions = array_merge($childOptions, $elementsOptions[$elementIndex]);
+                $elementOptions = array_merge($options, $elementsOptions[$elementIndex]);
             }
 
             $elementsHTML[] = $formRenderer->renderElement(

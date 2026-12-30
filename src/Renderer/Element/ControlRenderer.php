@@ -22,7 +22,6 @@ use Derafu\Form\Contract\UiSchema\UiSchemaElementInterface;
 use Derafu\Form\Renderer\Support\InputActionResolver;
 use Derafu\Form\Renderer\Support\RuleOptions;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException as InvalidArgumentException;
-use Derafu\Value\ValueType;
 
 /**
  * Renderer for control elements.
@@ -33,11 +32,12 @@ use Derafu\Value\ValueType;
  * control's rule against the form's current data to determine the initial
  * visibility and disabled state of the field:
  *
- *   - A rule that is not active marks the row ("data-rule-inactive") and
- *     disables the field; a SHOW / HIDE rule also hides the row (Bootstrap's
- *     "d-none" class).
+ *   - The row of a control with a rule is a fieldset, disabled while its rule
+ *     is not active, so that no control of the field is checked nor sent; a
+ *     SHOW / HIDE rule also hides the row (Bootstrap's "d-none" class).
  *   - The field is disabled too when it is inside an element (a layout, a
- *     group, a category...) whose rule is not active.
+ *     group, a category...) whose rule is not active: that element is a
+ *     fieldset that is disabled.
  *
  * The rule is serialised as a "data-rule" attribute so that client-side JS
  * can react to field changes without a full page reload.
@@ -112,18 +112,9 @@ final class ControlRenderer implements ElementRendererInterface
             ArrayReader::fromArray($fieldOptions)->getBool($key);
         }
 
-        // The rule of the control: the control carries it for the script, it is
-        // hidden when its rule hides it, and its controls are disabled when its
-        // rule or the one of an element that contains it is not active, so that
-        // they are not validated nor submitted, as the script of the rules
-        // leaves them when the state changes. The disabled attribute goes in
-        // options['attr'], that every widget renderer takes.
+        // The rule of the control: its row carries it, and it disables (and
+        // hides) the controls of the field while it is not active.
         $fieldOptions = array_merge($fieldOptions, RuleOptions::of($element, $form, $this->ruleEvaluator));
-        if (RuleOptions::disables($fieldOptions)) {
-            $attr = ArrayReader::fromArray($fieldOptions)->getMapOf('attr', ValueType::scalar()) ?? [];
-            $attr['disabled'] = true;
-            $fieldOptions['attr'] = $attr;
-        }
 
         // A password widget gets a show/hide toggle by default, unless the
         // control already declares its own `actions`.

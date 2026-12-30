@@ -6,6 +6,7 @@ import {expect, test} from '@playwright/test';
  * a chip; the text that is left in the input when the form is sent is a chip
  * too. A text that is empty, that is already in the field or that is over its
  * maximum is not added, and Backspace in the empty input removes the last chip.
+ * The button of each chip says which chip it removes.
  * The input is required while a field that requires chips has none, and it is
  * disabled while the field has its maximum.
  */
@@ -108,6 +109,26 @@ test('Backspace in the empty input removes the last chip', async ({page}) => {
     await tags.input.fill('x');
     await tags.input.press('Backspace');
     await expect(tags.chips).toHaveText(['php', 'json']);
+});
+
+test('the button of each chip says which chip it removes', async ({page}) => {
+    await chips(page);
+    const widget = page.locator('.derafu-form-chips-widget[data-name="tags"]');
+    const tags = field(page, 'tags');
+
+    await tags.input.fill('vue');
+    await tags.input.press('Enter');
+    await tags.input.fill('$& c#');
+    await tags.input.press('Enter');
+
+    const buttons = widget.getByRole('button');
+    const names = ['Remove php', 'Remove json', 'Remove forms', 'Remove vue', 'Remove $& c#'];
+    await expect(buttons).toHaveCount(names.length);
+    for (const [index, name] of names.entries()) {
+        await expect(buttons.nth(index)).toHaveAccessibleName(name);
+    }
+    await widget.getByRole('button', {name: 'Remove vue'}).click();
+    await expect(tags.chips).toHaveText(['php', 'json', 'forms', '$& c#']);
 });
 
 test('the input is required while a field that requires chips has none', async ({page}) => {

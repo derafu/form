@@ -1,0 +1,61 @@
+{
+    "meta": {
+        "name": "Widgets in elements with a rule",
+        "description": "The widgets that draw more than one control (the chips, a collection, the editors, the slider) inside a group that is enabled only when the box is checked, and a field that is shown only when one of the chips is x."
+    },
+    "form": {
+        "schema": {
+            "type": "object",
+            "properties": {
+                "active": {"type": "boolean", "title": "Active"},
+                "tags": {"type": "array", "title": "Tags", "items": {"type": "string"}},
+                "one": {"type": "array", "title": "One tag", "items": {"type": "string"}, "maxItems": 1},
+                "level": {"type": "integer", "title": "Level", "minimum": 0, "maximum": 10},
+                "body": {"type": "string", "title": "Body"},
+                "settings": {"type": "object", "title": "Settings"},
+                "items": {
+                    "type": "array",
+                    "title": "Items",
+                    "items": {
+                        "type": "object",
+                        "properties": {"name": {"type": "string", "title": "Name"}},
+                        "required": ["name"]
+                    }
+                },
+                "secret": {"type": "string", "title": "Shown when a tag is x"}
+            }
+        },
+        "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+                {"type": "Control", "scope": "#/properties/active"},
+                {
+                    "type": "Group",
+                    "label": "Enabled when the box is checked",
+                    "rule": {"effect": "ENABLE", "condition": {"scope": "#/properties/active", "schema": {"const": true}}},
+                    "elements": [
+                        {"type": "Control", "scope": "#/properties/tags", "options": {"type": "chips"}},
+                        {"type": "Control", "scope": "#/properties/one", "options": {"type": "chips"}},
+                        {"type": "Control", "scope": "#/properties/level", "options": {"type": "slider"}},
+                        {"type": "Control", "scope": "#/properties/body", "options": {"multi": true, "widget_class": "derafu-form-html-editor"}},
+                        {"type": "Control", "scope": "#/properties/settings", "options": {"multi": true, "widget_class": "derafu-form-json-editor"}},
+                        {"type": "Control", "scope": "#/properties/items"}
+                    ]
+                },
+                {
+                    "type": "Control",
+                    "scope": "#/properties/secret",
+                    "rule": {"effect": "SHOW", "condition": {"scope": "#/properties/tags", "schema": {"contains": {"const": "x"}}}}
+                }
+            ]
+        },
+        "data": {
+            "tags": ["a"],
+            "one": ["b"],
+            "level": 3,
+            "body": "<p>Body</p>",
+            "settings": {"k": 1},
+            "items": [{"name": "first"}, {"name": ""}]
+        }
+    }
+}

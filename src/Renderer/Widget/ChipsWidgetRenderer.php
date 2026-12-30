@@ -17,9 +17,12 @@ use Derafu\Form\Contract\FormFieldInterface;
 use Derafu\Form\Contract\Renderer\FormRendererInterface;
 use Derafu\Form\Contract\Renderer\WidgetRendererInterface;
 use Derafu\Form\Contract\Schema\ArraySchemaInterface;
+use Derafu\Form\Renderer\Support\ControlId;
 use Derafu\Form\Renderer\Support\RequiredField;
+use Derafu\Form\Renderer\Support\UiText;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException as InvalidArgumentException;
 use Derafu\Value\ValueType;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * Renderer for a field of chips: a list of texts that is written in one input.
@@ -27,10 +30,25 @@ use Derafu\Value\ValueType;
  * Each text is a chip with a hidden input (`name[]`), and the text that is
  * being written is in an input without a name: the script of the widget
  * (`chips-input.js`) turns what is written into chips. Each chip shows the
- * errors of its item.
+ * errors of its item. The button of each chip says which chip it removes, in
+ * the language of the translator (see UiText).
  */
 final class ChipsWidgetRenderer implements WidgetRendererInterface
 {
+    /**
+     * Constructor.
+     *
+     * @param TranslatorInterface|null $translator The translator of the names
+     * of the buttons, or `null` for English.
+     * @param string|null $locale The locale of the names, or `null` for the
+     * one of the translator.
+     */
+    public function __construct(
+        private readonly ?TranslatorInterface $translator = null,
+        private readonly ?string $locale = null,
+    ) {
+    }
+
     /**
      * {@inheritDoc}
      *
@@ -60,9 +78,11 @@ final class ChipsWidgetRenderer implements WidgetRendererInterface
         $value = $options['value'] ?? $field->getData();
         $chips = [];
         foreach (is_array($value) ? array_values($value) : [] as $index => $item) {
+            $text = is_scalar($item) ? (string) $item : (string) json_encode($item);
             $chips[] = [
-                'value' => is_scalar($item) ? (string) $item : (string) json_encode($item),
+                'value' => $text,
                 'errors' => $field->getItemErrors()[$index] ?? [],
+                'remove_label' => $this->removeLabel($text),
             ];
         }
 
@@ -75,7 +95,7 @@ final class ChipsWidgetRenderer implements WidgetRendererInterface
         }
         $attrs = [
             'type' => 'text',
-            'id' => $name . '_field',
+            'id' => ControlId::of($field, $options),
             'class' => $widgetClass,
             'autocomplete' => 'off',
         ];
@@ -100,6 +120,17 @@ final class ChipsWidgetRenderer implements WidgetRendererInterface
             'has_errors' => !$field->isValid(),
             'is_required' => $isNativeRequired,
             'max_items' => $property->getMaxItems(),
+            // The name of the button of a chip that the script adds, with the
+            // placeholder `{value}` that the script replaces by its text.
+            'remove_label' => $this->removeLabel('{value}'),
         ]);
+    }
+
+    /**
+     * The name of the button that removes a chip.
+     */
+    private function removeLabel(string $value): string
+    {
+        return UiText::trans($this->translator, $this->locale, 'Remove {value}', ['value' => $value]);
     }
 }

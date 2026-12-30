@@ -59,8 +59,10 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\Derafu\Form\Renderer\FormTemplatePathProvider::class)]
 #[UsesClass(\Derafu\Form\Renderer\FormTwigExtension::class)]
 #[UsesClass(\Derafu\Form\Renderer\Support\InputActionResolver::class)]
+#[UsesClass(\Derafu\Form\Renderer\Support\UiText::class)]
 #[UsesClass(\Derafu\Form\Renderer\Support\NumericLimits::class)]
 #[UsesClass(\Derafu\Form\Renderer\Support\RequiredField::class)]
+#[UsesClass(\Derafu\Form\Renderer\Support\ControlId::class)]
 #[UsesClass(\Derafu\Form\Renderer\WidgetRendererProvider::class)]
 #[UsesClass(\Derafu\Form\Renderer\WidgetRendererRegistry::class)]
 #[UsesClass(\Derafu\Form\Renderer\Widget\RadioWidgetRenderer::class)]
@@ -270,6 +272,51 @@ final class ItemErrorsRenderingTest extends TestCase
 
         $this->assertMatchesRegularExpression('#name="field\[0\]\[words\]\[1\]" class="form-control is-invalid"#', $html);
         $this->assertSame(['Bad word.'], $this->errorBlocks($html));
+    }
+
+    #[Test]
+    public function aCollectionOfListsShowsTheErrorsOfTheItemsOfEachListInItsRow(): void
+    {
+        $html = $this->row(
+            ['type' => 'array', 'items' => ['type' => 'array', 'items' => ['type' => 'string']]],
+            [],
+            [['a', 'b'], ['c']],
+            ['field.0.1' => ['Bad word.']]
+        );
+
+        $this->assertMatchesRegularExpression('#name="field\[0\]\[1\]" class="form-control is-invalid"#', $html);
+        $this->assertDoesNotMatchRegularExpression('#name="field\[0\]\[0\]" class="form-control is-invalid"#', $html);
+        $this->assertSame(['Bad word.'], $this->errorBlocks($html));
+    }
+
+    #[Test]
+    public function aCollectionOfBlocksShowsTheErrorsOfARowBeforeItsFields(): void
+    {
+        $html = $this->row(
+            ['type' => 'array', 'items' => ['type' => 'object', 'properties' => ['name' => ['type' => 'string']]]],
+            ['detail' => [
+                'type' => 'VerticalLayout',
+                'elements' => [['type' => 'VerticalLayout', 'elements' => [['type' => 'Control', 'scope' => '#/properties/name']]]],
+            ]],
+            [['name' => 'a'], ['name' => 'b']],
+            ['field.1' => ['Value must be an array.']]
+        );
+
+        $this->assertSame(1, substr_count($html, 'Value must be an array.'));
+        $this->assertMatchesRegularExpression('#data-index="1">.*?Value must be an array\..*?name="field\[1\]\[name\]"#s', $html);
+    }
+
+    #[Test]
+    public function theErrorsOfAValueOfACollectionAreClosedInItsCell(): void
+    {
+        $html = $this->row(
+            ['type' => 'array', 'items' => ['type' => 'object', 'properties' => ['name' => ['type' => 'string']]]],
+            [],
+            [['name' => 'a']],
+            ['field.0.name' => ['Too short.']]
+        );
+
+        $this->assertSame(substr_count($html, '<div'), substr_count($html, '</div>'));
     }
 
     #[Test]

@@ -254,6 +254,33 @@ final class FormDataProcessorElementRulesTest extends TestCase
         $this->assertSame(['trigger' => 'no'], $this->processed($container, 'no'));
     }
 
+    public function testTheRuleOfAControlBeforeAnElementOfOtherControlsStillApplies(): void
+    {
+        $form = Form::fromArray([
+            'options' => ['csrf_protection' => false],
+            'schema' => [
+                'type' => 'object',
+                'properties' => [
+                    'trigger' => ['type' => 'string'],
+                    'inner' => ['type' => 'string'],
+                    'other' => ['type' => 'string'],
+                ],
+            ],
+            'uischema' => [
+                'type' => 'VerticalLayout',
+                'elements' => [
+                    ['type' => 'Control', 'scope' => '#/properties/trigger'],
+                    ['type' => 'Control', 'scope' => '#/properties/inner', 'rule' => self::rule()],
+                    ['type' => 'VerticalLayout', 'elements' => [['type' => 'Control', 'scope' => '#/properties/other']]],
+                ],
+            ],
+        ]);
+
+        $data = $this->processor->process($form, ['trigger' => 'no', 'inner' => 'x', 'other' => 'y'])->getProcessedData();
+
+        $this->assertSame(['trigger' => 'no', 'other' => 'y'], $data);
+    }
+
     public function testTheRuleOfTheRootElementAppliesToEveryControl(): void
     {
         $form = Form::fromArray([

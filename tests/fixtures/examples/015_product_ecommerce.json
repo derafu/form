@@ -287,17 +287,11 @@
                             "elements": [
                                 {
                                     "type": "Control",
-                                    "scope": "#/properties/stock",
-                                    "options": {
-                                        "type": "integer"
-                                    }
+                                    "scope": "#/properties/stock"
                                 },
                                 {
                                     "type": "Control",
-                                    "scope": "#/properties/low_stock_threshold",
-                                    "options": {
-                                        "type": "integer"
-                                    }
+                                    "scope": "#/properties/low_stock_threshold"
                                 }
                             ]
                         },

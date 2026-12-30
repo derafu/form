@@ -14,7 +14,6 @@ namespace Derafu\Form\Renderer\Support;
 
 use Derafu\Array\ArrayReader;
 use Derafu\Form\Contract\FormFieldInterface;
-use Derafu\Translation\TranslatableMessage;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
@@ -43,11 +42,6 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  */
 final class InputActionResolver
 {
-    /**
-     * Translation domain for this resolver's own UI strings.
-     */
-    private const DOMAIN = 'form+intl-icu';
-
     /**
      * Known action types and the default icon of each one.
      *
@@ -208,22 +202,12 @@ final class InputActionResolver
     /**
      * Translates one of this resolver's own UI strings.
      *
-     * Uses the injected translator when available, falling back to eager
-     * ICU formatting of the raw message (still substituting $parameters)
-     * when no translator was provided.
-     *
      * @param string $message The message, in ICU MessageFormat syntax.
      * @param array<string, mixed> $parameters ICU placeholder values.
      * @return string
      */
     private function trans(string $message, array $parameters = []): string
     {
-        $translatable = new TranslatableMessage($message, $parameters, self::DOMAIN, $this->locale);
-
-        if ($this->translator === null) {
-            return (string) $translatable;
-        }
-
-        return $translatable->trans($this->translator, $this->locale);
+        return UiText::trans($this->translator, $this->locale, $message, $parameters);
     }
 }

@@ -16,8 +16,12 @@ use Derafu\Form\Data\FormData;
 use Derafu\Form\Form;
 use Derafu\Form\Renderer\Widget\CollectionWidgetRenderer;
 use Derafu\Form\Renderer\Widget\InputWidgetRenderer;
+use Derafu\Form\Translation\FormTranslationResourceProvider;
 use Derafu\TestsForm\Fixture\FormTestContainer;
+use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException;
+use Derafu\Translation\TranslatorFactory;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\Attributes\UsesTrait;
@@ -55,8 +59,10 @@ use Twig\Error\RuntimeError;
 #[UsesClass(\Derafu\Form\Renderer\FormTemplatePathProvider::class)]
 #[UsesClass(\Derafu\Form\Renderer\FormTwigExtension::class)]
 #[UsesClass(\Derafu\Form\Renderer\Support\InputActionResolver::class)]
+#[UsesClass(\Derafu\Form\Renderer\Support\UiText::class)]
 #[UsesClass(\Derafu\Form\Renderer\Support\NumericLimits::class)]
 #[UsesClass(\Derafu\Form\Renderer\Support\RequiredField::class)]
+#[CoversClass(\Derafu\Form\Renderer\Support\ControlId::class)]
 #[UsesClass(\Derafu\Form\Renderer\WidgetRendererProvider::class)]
 #[UsesClass(\Derafu\Form\Renderer\WidgetRendererRegistry::class)]
 #[UsesClass(\Derafu\Form\Renderer\Widget\RadioWidgetRenderer::class)]
@@ -76,6 +82,9 @@ use Twig\Error\RuntimeError;
 #[UsesClass(\Derafu\Form\Renderer\Element\HorizontalLayoutRenderer::class)]
 #[UsesClass(\Derafu\Form\Renderer\Support\RuleOptions::class)]
 #[UsesClass(\Derafu\Form\Renderer\Element\LabelRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Widget\ChipsWidgetRenderer::class)]
+#[UsesClass(\Derafu\Form\Translation\FormTranslationResourceProvider::class)]
+#[UsesClass(\Derafu\Form\Renderer\Widget\CheckboxWidgetRenderer::class)]
 final class CollectionWidgetRenderingTest extends TestCase
 {
     private const ITEMS = [
@@ -167,6 +176,73 @@ final class CollectionWidgetRenderingTest extends TestCase
         $this->assertStringNotContainsString('derafu-form-collection-remove', $fixed);
     }
 
+    /**
+     * @return array<string, array{array<string, mixed>}>
+     */
+    public static function provideCollections(): array
+    {
+        return [
+            'a table' => [[]],
+            'blocks' => [['options' => ['detail' => [
+                'type' => 'VerticalLayout',
+                'elements' => [['type' => 'VerticalLayout', 'elements' => [['type' => 'Control', 'scope' => '#/properties/name']]]],
+            ]]]],
+        ];
+    }
+
+    /**
+     * The names of the buttons that add and remove rows, with their titles.
+     *
+     * @return array{add: list<string>, remove: list<string>}
+     */
+    private function buttonNames(string $html): array
+    {
+        $names = ['add' => [], 'remove' => []];
+        preg_match_all('~<button[^>]*class="derafu-form-collection-(add|remove)[^"]*"[^>]*>~', $html, $buttons, PREG_SET_ORDER);
+        foreach ($buttons as $button) {
+            preg_match('~ aria-label="([^"]*)"~', $button[0], $label);
+            preg_match('~ title="([^"]*)"~', $button[0], $title);
+            $names[$button[1] === 'add' ? 'add' : 'remove'][] = ($label[1] ?? '') . '|' . ($title[1] ?? '');
+        }
+
+        return $names;
+    }
+
+    /**
+     * @param array<string, mixed> $control
+     */
+    #[Test]
+    #[DataProvider('provideCollections')]
+    public function shouldNameTheButtonsThatAddAndRemoveRows(array $control): void
+    {
+        $html = $this->html(['items' => self::ITEMS], $control, ['lines' => [['name' => 'Pen'], ['name' => 'Ink']]]);
+
+        $this->assertSame(
+            ['add' => ['Add row|Add row'], 'remove' => array_fill(0, 3, 'Remove row|Remove row')],
+            $this->buttonNames($html)
+        );
+    }
+
+    #[Test]
+    public function shouldNameTheButtonsOfTheRowsInTheLanguageOfTheTranslator(): void
+    {
+        $form = Form::fromArray([
+            'options' => ['csrf_protection' => false],
+            'schema' => ['type' => 'object', 'properties' => ['lines' => ['type' => 'array', 'items' => self::ITEMS]]],
+            'uischema' => ['type' => 'VerticalLayout', 'elements' => [['type' => 'Control', 'scope' => '#/properties/lines']]],
+        ]);
+        $field = $form->getField('lines');
+        $this->assertNotNull($field);
+        $renderer = new CollectionWidgetRenderer(
+            TranslatorFactory::create('en', [], [new FormTranslationResourceProvider()]),
+            'es'
+        );
+
+        $html = $renderer->render($field, ['renderer' => (new FormTestContainer())->getFormRenderer()]);
+
+        $this->assertSame(['add' => ['Agregar fila|Agregar fila'], 'remove' => ['Quitar fila|Quitar fila']], $this->buttonNames($html));
+    }
+
     #[Test]
     public function shouldDrawTheColumnsThatTheDetailSaysInItsOrder(): void
     {
@@ -223,6 +299,47 @@ final class CollectionWidgetRenderingTest extends TestCase
         $this->assertStringContainsString('data-collection="lines"', $html);
         $this->assertStringContainsString('derafu-form-collection-rows', $html);
         $this->assertStringNotContainsString('<div class="row g-2 mb-1">', $html);
+    }
+
+    /**
+     * A collection draws each item with the schema of the items: an array
+     * without items has none, so it can not be drawn as a collection (it is
+     * drawn as a text with its JSON when the control does not ask for one).
+     */
+    #[Test]
+    public function shouldRefuseACollectionOfAnArrayWithoutItems(): void
+    {
+        $form = Form::fromArray([
+            'options' => ['csrf_protection' => false],
+            'schema' => ['type' => 'object', 'properties' => ['lines' => ['type' => 'array']]],
+            'uischema' => [
+                'type' => 'VerticalLayout',
+                'elements' => [['type' => 'Control', 'scope' => '#/properties/lines', 'options' => ['widget' => 'collection']]],
+            ],
+        ]);
+        $field = $form->getField('lines');
+        $this->assertNotNull($field);
+
+        $this->expectException(TranslatableInvalidArgumentException::class);
+        $this->expectExceptionMessage('The collection "lines" needs the schema of its items: the array has no "items".');
+
+        (new FormTestContainer())->getFormRenderer()->renderWidget($field);
+    }
+
+    #[Test]
+    public function shouldDrawEachItemThatIsNotAnObjectWithTheWidgetOfItsSchema(): void
+    {
+        $html = $this->html(['items' => ['type' => 'integer', 'minimum' => 1]], [], ['lines' => [3]]);
+
+        $this->assertMatchesRegularExpression('~<input type="number"[^>]*name="lines\[0\]"[^>]*value="3"[^>]*min="1"~', $html);
+    }
+
+    #[Test]
+    public function shouldDrawTheTitleOfTheItemsThatAreNotAnObjectAsTheHeaderOfTheRows(): void
+    {
+        $html = $this->html(['items' => ['type' => 'integer', 'title' => 'Amount']], [], ['lines' => [3]]);
+
+        $this->assertMatchesRegularExpression('~<div class="row g-2 mb-1">\s*<div class="col fw-semibold small text-muted">Amount</div>~', $html);
     }
 
     #[Test]

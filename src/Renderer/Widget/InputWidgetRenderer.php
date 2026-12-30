@@ -26,6 +26,7 @@ use Derafu\Form\Contract\Renderer\WidgetRendererInterface;
 use Derafu\Form\Contract\Schema\IntegerSchemaInterface;
 use Derafu\Form\Contract\Schema\NumberSchemaInterface;
 use Derafu\Form\Contract\Schema\StringSchemaInterface;
+use Derafu\Form\Renderer\Support\ControlId;
 use Derafu\Form\Renderer\Support\NumericLimits;
 use Derafu\Form\Renderer\Support\RequiredField;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException as InvalidArgumentException;
@@ -42,14 +43,34 @@ final class InputWidgetRenderer implements WidgetRendererInterface
     private const DATE_TYPES = ['date', 'datetime-local', 'time', 'month', 'week'];
 
     /**
-     * The values of the option `type` of a control that are not a type of
-     * input, with the type of input that writes them.
+     * The types of the inputs of HTML.
+     */
+    private const INPUT_TYPES = [
+        'button', 'checkbox', 'color', 'date', 'datetime-local', 'email',
+        'file', 'hidden', 'month', 'number', 'password', 'radio', 'range',
+        'reset', 'search', 'submit', 'tel', 'text', 'time', 'url', 'week',
+    ];
+
+    /**
+     * The types of the controls that are not a type of input, with the type
+     * of input that writes them.
      */
     private const OPTION_TYPES = [
         'telephone' => 'tel',
         'duration' => 'text',
         'masked' => 'text',
         'regex' => 'text',
+        'ipv4' => 'text',
+        'ipv6' => 'text',
+        'hostname' => 'text',
+        'uuid' => 'text',
+        'datetime' => 'datetime-local',
+        'percent' => 'number',
+        'float' => 'number',
+        'money' => 'number',
+        // HTML's <input type="image"> is a submit button: an image is a file
+        // that is uploaded.
+        'image' => 'file',
     ];
 
     /**
@@ -88,10 +109,9 @@ final class InputWidgetRenderer implements WidgetRendererInterface
         $hasErrors = !$field->isValid();
 
         // Determine the type of input to render.
-        $optionType = $reader->getString('type');
         $type = isset($customAttrs['type'])
             ? (string) $customAttrs['type']
-            : ($optionType !== null ? (self::OPTION_TYPES[$optionType] ?? $optionType) : $this->type);
+            : $this->inputType($reader->getString('type') ?? $this->type, $control->getScope());
 
         // Prepare CSS classes.
         $widgetClass = 'form-control';
@@ -119,18 +139,10 @@ final class InputWidgetRenderer implements WidgetRendererInterface
             ? null
             : ($options['value'] ?? $field->getData() ?? null);
 
-        if ($type === 'percent' || $type === 'float' || $type === 'money') {
-            $type = 'number';
-        } elseif ($type === 'image') {
-            // 'image' is a UI control type for image-file uploads.
-            // HTML's <input type="image"> is a submit button — not what we want.
-            $type = 'file';
-        }
-
         // Build HTML attributes for the input.
         $attrs = [
             'type' => $type,
-            'id' => $name . '_field',
+            'id' => ControlId::of($field, $options),
             'name' => $name,
             'class' => $widgetClass,
         ];
@@ -273,5 +285,31 @@ final class InputWidgetRenderer implements WidgetRendererInterface
         } catch (InvalidDateException) {
             return null;
         }
+    }
+
+    /**
+     * The type of the input of a type of control: a type of input of HTML, or
+     * the type of input that writes a type of the controls of the package.
+     *
+     * @param string $type The type of the control.
+     * @param string $scope The scope of the control, for the errors.
+     * @return string The type of the input.
+     * @throws InvalidArgumentException If the type is not one of them.
+     */
+    private function inputType(string $type, string $scope): string
+    {
+        if (isset(self::OPTION_TYPES[$type])) {
+            return self::OPTION_TYPES[$type];
+        }
+
+        if (in_array($type, self::INPUT_TYPES, true)) {
+            return $type;
+        }
+
+        throw new InvalidArgumentException([
+            'The type "{type}" of the control "{scope}" is not a type of an input.',
+            'type' => $type,
+            'scope' => $scope,
+        ]);
     }
 }

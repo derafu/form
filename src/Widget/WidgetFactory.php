@@ -57,6 +57,11 @@ final class WidgetFactory implements WidgetFactoryInterface
         }
 
         // Determine widget type based on property type and format.
+        // A control of type `hidden` is a hidden input, whatever the value is.
+        if ($control->getControlType() === 'hidden') {
+            return 'hidden';
+        }
+
         $type = $property->getType();
         $format = $property instanceof StringSchemaInterface
             ? $property->getFormat()

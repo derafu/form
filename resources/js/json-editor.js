@@ -8,12 +8,22 @@
 const editors = new WeakMap();
 
 /**
+ * What each editor is created with: its container, its options, and whether it
+ * is disabled.
+ *
+ * @type {WeakMap<Element, {container: HTMLElement, options: object, disabled: boolean}>}
+ */
+const setups = new WeakMap();
+
+/**
  * Initialize the JSON editor using the JSONEditor library.
  *
  * Each field gets its editor once, also the fields of the rows that are added
  * later to a collection (the event `derafu-form:row-added`), so calling it
  * again does not repeat the editors. The editors of a row that is removed are
- * destroyed (the event `derafu-form:row-removed`).
+ * destroyed (the event `derafu-form:row-removed`). The editor of a field that is
+ * disabled (by its own attribute or by a fieldset that contains it, as the rules
+ * of the form do) can not be edited and has no menu, while the field is.
  *
  * @param {string} selector - The selector for the input(s) to replace.
  * @param {object} options  - The options for the JSON editor.
@@ -47,8 +57,57 @@ function initJsonEditor(selector = '.derafu-form-json-editor', options) {
         event.target.querySelectorAll(selector).forEach(field => {
             editors.get(field)?.destroy();
             editors.delete(field);
+            setups.delete(field);
         });
     });
+    new MutationObserver(() => {
+        document.querySelectorAll(selector).forEach(field => {
+            if (editors.has(field)) {
+                followDisabled(field);
+            }
+        });
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ['disabled'] });
+}
+
+/**
+ * The options of the editor of a field: the ones that it was given, in a mode,
+ * and without edition nor menu when the field is disabled.
+ *
+ * @param {object} options - The options of the editor.
+ * @param {string} mode - The mode of the editor.
+ * @param {boolean} disabled - Whether the field is disabled.
+ * @returns {object}
+ */
+function editorOptions(options, mode, disabled) {
+    return disabled
+        ? { ...options, mode, onEditable: () => false, mainMenuBar: false }
+        : { ...options, mode };
+}
+
+/**
+ * Creates the editor of a field again when the field is disabled or enabled,
+ * in the same mode and with the same text: the editor takes whether it can be
+ * edited when it is created (as when it changes its mode). Only a change is
+ * applied: the editor itself changes the attribute `disabled` of its buttons.
+ *
+ * @param {Element} field - The field.
+ */
+function followDisabled(field) {
+    const setup = setups.get(field);
+    const disabled = field.matches(':disabled');
+    if (setup === undefined || setup.disabled === disabled) {
+        return;
+    }
+    setup.disabled = disabled;
+
+    const current = editors.get(field);
+    const mode = current.getMode();
+    const text = current.getText();
+    current.destroy();
+
+    const editor = new JSONEditor(setup.container, editorOptions(setup.options, mode, disabled));
+    editor.setText(text);
+    editors.set(field, editor);
 }
 
 /**
@@ -107,12 +166,12 @@ function prepareJsonEditors(root, selector, options) {
         }
 
         // Build the options with the onChange callback wired to sync the field.
-        const editorOptions = {
+        const fieldOptions = {
             ...options,
             onChange: function() {
                 try {
                     // Get the current JSON from the editor and write it back.
-                    const json = editor.get();
+                    const json = editors.get(field).get();
                     field.value = JSON.stringify(json);
                 } catch (e) {
                     // The content may be temporarily invalid while the user is typing
@@ -127,7 +186,9 @@ function prepareJsonEditors(root, selector, options) {
         };
 
         // Initialize JSONEditor on the container div.
-        const editor = new JSONEditor(container, editorOptions, initialJson);
+        const disabled = field.matches(':disabled');
+        setups.set(field, { container, options: fieldOptions, disabled });
+        const editor = new JSONEditor(container, editorOptions(fieldOptions, fieldOptions.mode, disabled), initialJson);
         editors.set(field, editor);
     });
 }

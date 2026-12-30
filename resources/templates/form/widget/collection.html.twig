@@ -3,6 +3,7 @@
    Two modes:
    - is_simple=true:  all controls are direct (no nested layouts) → table-like
    - is_simple=false: nested layouts → bordered block per row
+   The buttons are named with add_label and remove_label.
 #}
 {% set min_items = field.property.minItems ?? 0 %}
 {% set max_items = field.property.maxItems is defined and field.property.maxItems is not null ? field.property.maxItems : '' %}
@@ -21,6 +22,7 @@
         <button type="button"
                 class="derafu-form-collection-add btn btn-sm btn-primary p-0 position-absolute top-0 end-0"
                 style="width:1.5rem;height:1.5rem;line-height:1.5rem;z-index:1;"
+                aria-label="{{ add_label }}" title="{{ add_label }}"
                 onclick="CollectionWidget.add(this)">
             +
         </button>
@@ -51,6 +53,7 @@
                         <button type="button"
                                 class="derafu-form-collection-remove btn btn-sm btn-danger p-0"
                                 style="width:1.5rem;height:1.5rem;line-height:1.5rem;"
+                                aria-label="{{ remove_label }}" title="{{ remove_label }}"
                                 onclick="CollectionWidget.remove(this)">
                             &times;
                         </button>
@@ -70,6 +73,7 @@
                     <button type="button"
                             class="derafu-form-collection-remove btn btn-sm btn-danger p-0"
                             style="width:1.5rem;height:1.5rem;line-height:1.5rem;"
+                            aria-label="{{ remove_label }}" title="{{ remove_label }}"
                             onclick="CollectionWidget.remove(this)">
                         &times;
                     </button>
@@ -86,6 +90,7 @@
             <button type="button"
                     class="derafu-form-collection-add btn btn-sm btn-primary p-0"
                     style="width:1.5rem;height:1.5rem;line-height:1.5rem;"
+                    aria-label="{{ add_label }}" title="{{ add_label }}"
                     onclick="CollectionWidget.add(this)">
                 +
             </button>
@@ -100,6 +105,7 @@
                     <button type="button"
                             class="derafu-form-collection-remove btn btn-sm btn-danger position-absolute top-0 end-0 m-1 p-0"
                             style="width:1.5rem;height:1.5rem;line-height:1.5rem;"
+                            aria-label="{{ remove_label }}" title="{{ remove_label }}"
                             onclick="CollectionWidget.remove(this)">
                         &times;
                     </button>
@@ -115,6 +121,7 @@
                 <button type="button"
                         class="derafu-form-collection-remove btn btn-sm btn-danger position-absolute top-0 end-0 m-1 p-0"
                         style="width:1.5rem;height:1.5rem;line-height:1.5rem;"
+                        aria-label="{{ remove_label }}" title="{{ remove_label }}"
                         onclick="CollectionWidget.remove(this)">
                     &times;
                 </button>

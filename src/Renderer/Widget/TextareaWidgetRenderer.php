@@ -17,6 +17,7 @@ use Derafu\Form\Contract\FormFieldInterface;
 use Derafu\Form\Contract\Renderer\FormRendererInterface;
 use Derafu\Form\Contract\Renderer\WidgetRendererInterface;
 use Derafu\Form\Contract\Schema\StringSchemaInterface;
+use Derafu\Form\Renderer\Support\ControlId;
 use Derafu\Form\Renderer\Support\RequiredField;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException as InvalidArgumentException;
 use Derafu\Value\ValueType;
@@ -70,7 +71,7 @@ final class TextareaWidgetRenderer implements WidgetRendererInterface
 
         // Build HTML attributes for the textarea.
         $attrs = [
-            'id' => $name . '_field',
+            'id' => ControlId::of($field, $options),
             'name' => $name,
             'class' => $widgetClass,
         ];

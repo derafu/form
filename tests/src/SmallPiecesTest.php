@@ -42,6 +42,8 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(RequiredField::class)]
 #[CoversClass(WidgetRendererProvider::class)]
 #[CoversClass(FormTexts::class)]
+#[UsesClass(\Derafu\Form\Renderer\Widget\CollectionWidgetRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Widget\CheckboxWidgetRenderer::class)]
 final class SmallPiecesTest extends TestCase
 {
     #[Test]

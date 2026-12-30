@@ -30,12 +30,15 @@ use Closure;
  *     inside `options.detail`): `label`, and `text` (the one of a `Label`).
  *   - In the `options` of an element: `placeholder`, `help`, `footer`,
  *     `error_message`, `label`, `unit`, `input_group_prepend_text` and
- *     `input_group_append_text`, and the title of each choice of `choices`
- *     (at any depth, so the ones of `cascade.choices` too).
+ *     `input_group_append_text`, the title of each choice of `choices`
+ *     (at any depth, so the ones of `cascade.choices` and the `label` of each
+ *     group of choices too), and the `label` of each group of
+ *     `choice_groups`.
  *
  * Everything else is data or configuration and is never touched: `scope`,
  * `type`, `const`, `enum`, `default`, `pattern`, `widget`, the icons, the
- * attributes, the rules, the keys of `choices`, and the `data`.
+ * attributes, the rules, the keys of `choices`, the `values` of
+ * `choice_groups`, and the `data`.
  */
 final class FormTexts
 {
@@ -206,6 +209,19 @@ final class FormTexts
 
         if (isset($options['choices']) && is_array($options['choices'])) {
             $options['choices'] = $this->mapChoices($options['choices'], $path . '.choices', $translate);
+        }
+
+        if (isset($options['choice_groups']) && is_array($options['choice_groups'])) {
+            foreach ($options['choice_groups'] as $index => $group) {
+                if (is_array($group)) {
+                    $options['choice_groups'][$index] = $this->mapTexts(
+                        $group,
+                        ['label'],
+                        $path . '.choice_groups.' . $index,
+                        $translate
+                    );
+                }
+            }
         }
 
         $cascade = $options['cascade'] ?? null;

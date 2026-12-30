@@ -16,6 +16,7 @@ use Derafu\Array\ArrayReader;
 use Derafu\Form\Contract\FormFieldInterface;
 use Derafu\Form\Contract\Renderer\FormRendererInterface;
 use Derafu\Form\Contract\Renderer\WidgetRendererInterface;
+use Derafu\Form\Renderer\Support\ControlId;
 use Derafu\Form\Renderer\Support\NumericLimits;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException as InvalidArgumentException;
 use Derafu\Value\ValueType;
@@ -75,7 +76,7 @@ final class SliderWidgetRenderer implements WidgetRendererInterface
         // Build HTML attributes for the input.
         $attrs = [
             'type' => $this->type,
-            'id' => $name . '_field',
+            'id' => ControlId::of($field, $options),
             'name' => $name,
             'class' => $widgetClass,
         ];

@@ -63,7 +63,8 @@ final class VerticalLayoutRenderer implements ElementRendererInterface
             );
         }
 
-        // The rule of the layout, that applies to the elements inside it.
+        // The rule of the layout: the layout carries it, and it disables (and
+        // hides) the elements inside it while it is not active.
         $ruleOptions = RuleOptions::of($element, $form, $this->ruleEvaluator);
 
         // Prepare context for template.
@@ -75,7 +76,7 @@ final class VerticalLayoutRenderer implements ElementRendererInterface
             'elements_html' => $formRenderer->renderElements(
                 $element->getElements(),
                 $form,
-                RuleOptions::forChildren($options, $ruleOptions)
+                $options
             ),
         ];
 

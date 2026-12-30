@@ -106,6 +106,20 @@ final class FormTextsTest extends TestCase
                         'rule' => ['effect' => 'SHOW', 'condition' => ['scope' => 'Text', 'schema' => ['const' => 'Text']]],
                     ],
                     ['type' => 'Label', 'text' => 'Text'],
+                    [
+                        'type' => 'Control',
+                        'scope' => 'Text',
+                        'options' => [
+                            'choices' => [['label' => 'Text', 'choices' => ['Text' => 'Text']]],
+                        ],
+                    ],
+                    [
+                        'type' => 'Control',
+                        'scope' => 'Text',
+                        'options' => [
+                            'choice_groups' => [['label' => 'Text', 'values' => ['Text']], ['label' => '', 'values' => []], 'Text'],
+                        ],
+                    ],
                 ],
             ],
             'data' => ['name' => 'Text'],
@@ -161,6 +175,9 @@ final class FormTextsTest extends TestCase
             'uischema.elements.0.options.cascade.choices.pdf.Text',
             'uischema.elements.0.options.detail.elements.0.options.placeholder',
             'uischema.elements.1.text',
+            'uischema.elements.2.options.choices.0.label',
+            'uischema.elements.2.options.choices.0.choices.Text',
+            'uischema.elements.3.options.choice_groups.0.label',
         ], $paths);
     }
 
@@ -181,6 +198,12 @@ final class FormTextsTest extends TestCase
             $this->assertStringStartsWith('T:', $found['text'], $found['path']);
         }
         $this->assertSame('Text', ArrayPath::get($mapped, 'schema.properties.name.default'));
+
+        // The values of the groups are values, not texts.
+        $this->assertSame(
+            [['label' => 'T:Text', 'values' => ['Text']], ['label' => '', 'values' => []], 'Text'],
+            ArrayPath::get($mapped, 'uischema.elements.3.options.choice_groups')
+        );
 
         // The keys of the choices are values, not texts.
         $this->assertSame(

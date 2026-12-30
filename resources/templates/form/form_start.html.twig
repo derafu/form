@@ -1,6 +1,7 @@
 {#
    This template renders the opening form tag.
    It assumes that the 'form' variable is available and contains the form object.
+   The 'form_attributes' variable has the attributes of the options of the form (none when it has no options).
 #}
 
 {% set attr = {
@@ -10,7 +11,7 @@
 } | merge(options.attr|default({})) %}
 
 {# Build the HTML attributes for the form. #}
-{% set form_attr = form.getOptions().getAttributes().toArray() %}
+{% set form_attr = form_attributes %}
 
 {# Merge with additional attributes from options. #}
 {% set form_attr = form_attr|merge(attr) %}

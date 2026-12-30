@@ -66,9 +66,9 @@ final class CategorizationRenderer implements ElementRendererInterface
         // Get categories of the categorization.
         $categories = $element->getCategories();
 
-        // The rule of the categorization, that applies to the categories.
+        // The rule of the categorization: the categorization carries it, and it
+        // disables (and hides) the categories while it is not active.
         $ruleOptions = RuleOptions::of($element, $form, $this->ruleEvaluator);
-        $childOptions = RuleOptions::forChildren($options, $ruleOptions);
 
         // Render each category.
         $categoriesHtml = [];
@@ -76,7 +76,7 @@ final class CategorizationRenderer implements ElementRendererInterface
 
         foreach ($categories as $category) {
             // Create category options by merging parent options with category-specific options.
-            $categoryOptions = array_merge($childOptions, $category->getOptions());
+            $categoryOptions = array_merge($options, $category->getOptions());
 
             // The rule of the category, that applies to its tab and to the
             // elements inside it.
@@ -92,7 +92,7 @@ final class CategorizationRenderer implements ElementRendererInterface
                 $elementsHtml[] = $formRenderer->renderElement(
                     $categoryElement,
                     $form,
-                    RuleOptions::forChildren($categoryOptions, $categoryRule)
+                    $categoryOptions
                 );
             }
 

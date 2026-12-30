@@ -48,3 +48,45 @@ test('the control that the server marks as not valid is shown and focused', asyn
     await expect(page.locator(`form [name="${name}"]`)).toBeVisible();
     await expect.poll(() => focused(page)).toBe(name);
 });
+
+test('the control in a collapsed group of a tab that is not open is shown and focused', async ({page}) => {
+    await page.goto('/browser/invalid_in_panels');
+    await page.waitForLoadState('networkidle');
+    const deep = page.locator('[name="deep"]');
+    await expect(deep).toBeHidden();
+
+    await page.locator('form button[type="submit"]:not([formnovalidate])').click();
+
+    await expect(deep).toBeVisible();
+    await expect.poll(() => focused(page)).toBe('deep');
+    await expect(page.locator('h2', {hasText: /^Processed data$/})).toHaveCount(0);
+});
+
+test('a required control in a tab that its rule hides does not block the submit', async ({page}) => {
+    await page.goto('/browser/invalid_in_panels');
+    await page.waitForLoadState('networkidle');
+    await page.locator('[name="deep"]').evaluate(field => { field.value = 'x'; });
+
+    await Promise.all([
+        page.waitForEvent('load'),
+        page.locator('form button[type="submit"]:not([formnovalidate])').click(),
+    ]);
+    const data = JSON.parse(await page.locator('h2', {hasText: /^Processed data$/})
+        .locator('xpath=following-sibling::pre[1]')
+        .textContent());
+    expect(data).toEqual({show: false, first: 'a', deep: 'x'});
+});
+
+test('the control that the server marks in a collapsed group is shown and focused', async ({page}) => {
+    await page.goto('/browser/invalid_in_panels');
+    await page.waitForLoadState('networkidle');
+    await Promise.all([
+        page.waitForEvent('load'),
+        page.locator('form button[formnovalidate]').click(),
+    ]);
+    await page.waitForLoadState('networkidle');
+
+    await expect(page.locator('[name="deep"]')).toHaveClass(/is-invalid/);
+    await expect(page.locator('[name="deep"]')).toBeVisible();
+    await expect.poll(() => focused(page)).toBe('deep');
+});

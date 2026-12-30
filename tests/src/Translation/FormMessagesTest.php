@@ -14,6 +14,7 @@ namespace Derafu\TestsForm\Translation;
 
 use Derafu\Form\Renderer\FormTwigExtension;
 use Derafu\Form\Renderer\Support\InputActionResolver;
+use Derafu\Form\Renderer\Support\UiText;
 use Derafu\Form\Translation\FormTranslationResourceProvider;
 use Derafu\TestsForm\Fixture\FormTestContainer;
 use Derafu\Translation\Lint\MessageMethod;
@@ -35,18 +36,19 @@ use PHPUnit\Framework\TestCase;
  * entry in the catalogue fails here, instead of showing in the original language
  * when it is shown.
  *
- * `InputActionResolver::trans()` is declared here as a method of messages of the
- * domain `form`, so what its callers write is audited. Four calls can not have a
- * literal, by nature, and they are fixed here by their whole call, so any other
- * message that is not a literal makes this test fail:
+ * `UiText::trans()` and `InputActionResolver::trans()` are declared here as
+ * methods of messages of the domain `form`, so what their callers write is
+ * audited. Some calls can not have a literal, by nature, and they are fixed here
+ * by their whole call, so any other message that is not a literal makes this
+ * test fail:
  *
  *   - `TranslatingFormFactory` and the function `_t` of `PhpFormLoader` translate
  *     the text that the author of a form wrote: it is audited where it is
  *     written, by `Derafu\Form\Lint\FormTranslationAudit`.
  *   - The message of the exception of a field that is not valid is translated
  *     as it is: it is audited where the exception is thrown.
- *   - `InputActionResolver::trans()` translates the message that it is given: it
- *     is audited where it is called.
+ *   - `UiText::trans()` translates the message that it is given: it is audited
+ *     where it is called.
  */
 #[CoversClass(FormTranslationResourceProvider::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\ChainElementRendererProvider::class)]
@@ -57,6 +59,7 @@ use PHPUnit\Framework\TestCase;
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\FormRenderer::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\FormTwigExtension::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\Support\InputActionResolver::class)]
+#[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\Support\UiText::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\Widget\InputWidgetRenderer::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\Widget\RadioWidgetRenderer::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\Widget\SliderWidgetRenderer::class)]
@@ -67,6 +70,9 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\Derafu\Form\Renderer\Element\HorizontalLayoutRenderer::class)]
 #[UsesClass(\Derafu\Form\Renderer\Element\VerticalLayoutRenderer::class)]
 #[UsesClass(\Derafu\Form\Renderer\Element\LabelRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Widget\ChipsWidgetRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Widget\CollectionWidgetRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Widget\CheckboxWidgetRenderer::class)]
 final class FormMessagesTest extends TestCase
 {
     public function testThePackageIsTranslated(): void
@@ -88,6 +94,7 @@ final class FormMessagesTest extends TestCase
             ]))->getTwig(),
             messageMethods: [
                 new MessageMethod(InputActionResolver::class, 'trans', domain: 'form', id: 0),
+                new MessageMethod(UiText::class, 'trans', domain: 'form', id: 2),
             ]
         );
 
@@ -102,8 +109,8 @@ final class FormMessagesTest extends TestCase
             [
                 'Derafu\\Form\\Loader\\PhpFormLoader::load::{closure}: '
                     . '$translator->trans($id, $parameters, $domain)',
-                'Derafu\\Form\\Renderer\\Support\\InputActionResolver::trans: '
-                    . '$translatable->trans($this->translator, $this->locale)',
+                'Derafu\\Form\\Renderer\\Support\\UiText::trans: '
+                    . '$translatable->trans($translator, $locale)',
             ],
             array_map(fn (MessageReference $reference) => $reference->identity(), $report->dynamicMessages)
         );

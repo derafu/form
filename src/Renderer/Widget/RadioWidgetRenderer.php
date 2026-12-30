@@ -56,6 +56,14 @@ final class RadioWidgetRenderer implements WidgetRendererInterface
         $property = $field->getProperty();
         $control = $field->getControl();
 
+        // The choices in groups are drawn by the widget of checkboxes only.
+        if (array_key_exists('choice_groups', $options)) {
+            throw new InvalidArgumentException([
+                'The control "{scope}" has its choices in groups, which only the widget of checkboxes draws.',
+                'scope' => $control->getScope(),
+            ]);
+        }
+
         // Determine if there are errors.
         $hasErrors = !$field->isValid();
 

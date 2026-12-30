@@ -67,12 +67,11 @@ final class LabelRenderer implements ElementRendererInterface
         $labelClass = isset($labelAttr['class']) ? (string) $labelAttr['class'] : 'form-label';
 
         // The rule of the label: the label carries it for the script, and it
-        // is marked and, if its rule hides it, hidden when it is not active.
+        // is hidden while its rule hides it.
         $ruleOptions = RuleOptions::of($element, $form, $this->ruleEvaluator);
         $ruleAttrs = [];
         if (isset($ruleOptions['rule'])) {
             $ruleAttrs['data-rule'] = (string) json_encode($ruleOptions['rule']);
-            $ruleAttrs['data-rule-inactive'] = isset($ruleOptions['rule_initially_inactive']);
         }
         $hidden = isset($ruleOptions['rule_initially_hidden']) ? ' d-none' : '';
 
@@ -82,14 +81,9 @@ final class LabelRenderer implements ElementRendererInterface
 
         // Generate HTML.
         if ($isHeading) {
-            $ruleAttrString = '';
-            foreach ($ruleAttrs as $name => $value) {
-                if ($value === true) {
-                    $ruleAttrString .= ' ' . $name;
-                } elseif ($value !== false) {
-                    $ruleAttrString .= ' ' . $name . '="' . htmlspecialchars($value, ENT_QUOTES) . '"';
-                }
-            }
+            $ruleAttrString = isset($ruleAttrs['data-rule'])
+                ? sprintf(' data-rule="%s"', htmlspecialchars($ruleAttrs['data-rule'], ENT_QUOTES))
+                : '';
 
             $html = sprintf(
                 '<h%d class="%s"%s>%s</h%d>',

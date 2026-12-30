@@ -172,6 +172,40 @@ final class ServicesTest extends TestCase
         self::assertSame('form', $extension->getFunctions()[0]->getName());
     }
 
+    public function testTheConfiguredRendererNamesTheButtonsOfTheWidgetsInTheLanguageOfTheTranslator(): void
+    {
+        $container = $this->loadContainer();
+        $this->compile($container);
+        $form = $this->service($container, FormFactoryInterface::class)->create([
+            'schema' => [
+                'type' => 'object',
+                'properties' => [
+                    'tags' => ['type' => 'array', 'items' => ['type' => 'string']],
+                    'lines' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => ['name' => ['type' => 'string']]]],
+                    'langs' => ['type' => 'array', 'items' => ['type' => 'string']],
+                ],
+            ],
+            'uischema' => [
+                'type' => 'VerticalLayout',
+                'elements' => [
+                    ['type' => 'Control', 'scope' => '#/properties/tags', 'options' => ['type' => 'chips']],
+                    ['type' => 'Control', 'scope' => '#/properties/lines'],
+                    ['type' => 'Control', 'scope' => '#/properties/langs', 'options' => ['choices' => ['php' => 'PHP'], 'search' => true]],
+                ],
+            ],
+            'data' => ['tags' => ['php']],
+            'options' => ['csrf_protection' => false],
+        ]);
+
+        $html = html_entity_decode($this->service($container, FormRendererInterface::class)->render($form));
+
+        self::assertStringContainsString('aria-label="Quitar php"', $html);
+        self::assertStringContainsString('data-remove-label="Quitar {value}"', $html);
+        self::assertStringContainsString('aria-label="Agregar fila"', $html);
+        self::assertStringContainsString('aria-label="Quitar fila"', $html);
+        self::assertStringContainsString('aria-label="Buscar"', $html);
+    }
+
     public function testTheConfiguredProcessorUsesDerivedRulesAndTaggedTranslations(): void
     {
         $container = $this->loadContainer();

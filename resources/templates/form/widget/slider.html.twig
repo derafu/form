@@ -7,7 +7,6 @@
     {# The attrs have the class of the input (with the one of the state and the
        extra one), and its min, max, step and value. #}
     {% set slider_attrs = attrs|merge({
-        'id': name ~ '_field',
         'type': 'range'
     }) %}
 

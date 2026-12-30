@@ -203,6 +203,37 @@ final class FormDataProcessorHtmlInputsTest extends TestCase
         ];
     }
 
+    /**
+     * @param array<string, mixed> $limits
+     */
+    #[DataProvider('decimalLimitsOfAnIntegerProvider')]
+    public function testTheDecimalLimitsOfAnIntegerSayWhichIntegersAreAccepted(array $limits, string $value, bool $accepted): void
+    {
+        $result = $this->process(['type' => 'integer'] + $limits, ['field' => $value]);
+
+        $this->assertSame($accepted, !$result->hasErrors());
+    }
+
+    /**
+     * The limits of an integer are numbers, as the ones of any other type
+     * (JSON Schema): a limit with decimals is the limit.
+     *
+     * @return array<string, array{array<string, mixed>, string, bool}>
+     */
+    public static function decimalLimitsOfAnIntegerProvider(): array
+    {
+        return [
+            'an integer over a decimal minimum' => [['minimum' => 0.5], '1', true],
+            'an integer under a decimal minimum' => [['minimum' => 0.5], '0', false],
+            'an integer over a decimal maximum' => [['maximum' => -0.5], '0', false],
+            'an integer over a decimal exclusive minimum' => [['exclusiveMinimum' => -0.5], '0', true],
+            'an integer under a decimal exclusive maximum' => [['exclusiveMaximum' => 9.5], '9', true],
+            'a multiple of a decimal' => [['multipleOf' => 1.5], '3', true],
+            'an integer that is not a multiple of a decimal' => [['multipleOf' => 1.5], '2', false],
+            'a multiple of a decimal under 1' => [['multipleOf' => 0.5], '7', true],
+        ];
+    }
+
     public function testAnOptionalNumberThatIsLeftEmptyIsValidAndIsNull(): void
     {
         foreach (['integer', 'number'] as $type) {

@@ -13,20 +13,40 @@
  * data-rule-inactive) so this module only needs to wire up change listeners
  * and re-evaluate on every user interaction.
  *
- * HTML contract: any element with a rule carries it (the row of a control, a
- * layout, a group, a categorization, the panel of a category), and it is
- * marked with data-rule-inactive while its rule is not active:
+ * HTML contract: an element with a rule that has controls (the row of a
+ * control, a layout, a group, a categorization, the panel of a category) is a
+ * fieldset that carries its rule, and that is disabled while its rule is not
+ * active; a label carries its rule too:
  *
- *   <div class="mb-3 [d-none]"
+ *   <fieldset class="mb-3 [d-none]"
  *        data-rule='{"effect":"SHOW","condition":{"scope":"#/properties/x","schema":{"const":"y"}}}'
- *        [data-rule-inactive]>
+ *        [disabled]>
  *     ...
- *   </div>
+ *   </fieldset>
  *
- * A control is disabled while any element that contains it is marked, so the
- * rule of an inner element never enables a control that the rule of an outer
- * one disables.
+ * A fieldset that is disabled disables every control inside it (HTML): they
+ * are neither checked nor sent, as the server skips them, also the ones that
+ * are added later (the rows of a collection) and the ones of a fieldset inside
+ * it, so the rule of an inner element never enables a control that the rule of
+ * an outer one disables.
+ *
+ * The rules of a form are evaluated again whenever a value of the form changes
+ * (the events `change` and `input`, which a field of chips also sends).
  */
+
+/**
+ * The elements whose rule is already followed.
+ *
+ * @type {WeakSet<Element>}
+ */
+const followed = new WeakSet();
+
+/**
+ * The rules of each form, with the element of each one.
+ *
+ * @type {WeakMap<HTMLFormElement, Array<{element: Element, rule: Object}>>}
+ */
+const rulesOfTheForms = new WeakMap();
 export const UiSchemaRules = {
 
     /**
@@ -37,6 +57,10 @@ export const UiSchemaRules = {
      */
     init(scope = document) {
         scope.querySelectorAll('[data-rule]').forEach(row => {
+            if (followed.has(row)) {
+                return;
+            }
+
             let rule;
             try {
                 rule = JSON.parse(row.dataset.rule);
@@ -55,54 +79,38 @@ export const UiSchemaRules = {
     },
 
     /**
-     * Registers change / input listeners on all trigger fields for a rule.
+     * Follows the rule of an element: it is evaluated again whenever a value
+     * of the form changes, also the value of a control that is added later.
      *
-     * @param {Element} row  The .mb-3 wrapper div carrying data-rule.
+     * @param {Element} row  The element carrying data-rule.
      * @param {Object}  rule Parsed rule object {effect, condition}.
      * @param {Element} form The closest <form> element.
      */
     setupRule(row, rule, form) {
-        const triggerNames = this.collectTriggerNames(rule.condition);
-        const seen = new Set();
+        followed.add(row);
 
-        triggerNames.forEach(name => {
-            if (seen.has(name)) {
-                return;
-            }
-            seen.add(name);
+        let rules = rulesOfTheForms.get(form);
+        if (rules === undefined) {
+            rules = [];
+            rulesOfTheForms.set(form, rules);
 
-            // Collect all inputs that belong to this field name (covers
-            // radio groups, checkbox groups, regular inputs and selects).
-            const inputs = [
-                ...form.querySelectorAll(`[name="${name}"]`),
-                ...form.querySelectorAll(`[name="${name}[]"]`),
-            ];
-
-            inputs.forEach(input => {
-                const handler = () => this.applyRule(row, rule, form);
-                input.addEventListener('change', handler);
-
-                // For free-text inputs also react on every keystroke so that
-                // pattern / minimum / maximum conditions feel responsive.
-                if (
-                    input.tagName === 'INPUT'
-                    && !['checkbox', 'radio', 'file'].includes(input.type)
-                ) {
-                    input.addEventListener('input', handler);
-                }
-            });
-        });
+            // A free text also on every keystroke, so that pattern / minimum /
+            // maximum conditions feel responsive.
+            const apply = () => rules.forEach(({ element, rule }) => this.applyRule(element, rule, form));
+            form.addEventListener('change', apply);
+            form.addEventListener('input', apply);
+        }
+        rules.push({ element: row, rule });
     },
 
     /**
      * Evaluates the rule against the form's current values and applies the
      * appropriate effect to the element.
      *
-     * The element is marked with data-rule-inactive while its rule is not
-     * active (SHOW / ENABLE with the condition not met, HIDE / DISABLE with it
-     * met), and the form controls inside it are disabled while any element
-     * that contains them is marked, so they are not submitted, consistent with
-     * the server-side skip behaviour.
+     * The fieldset of the element is disabled while its rule is not active
+     * (SHOW / ENABLE with the condition not met, HIDE / DISABLE with it met),
+     * so the controls inside it are not submitted, consistent with the
+     * server-side skip behaviour.
      *
      * SHOW / HIDE → also toggle Bootstrap's d-none class (and the tab of the
      *               panel of a category).
@@ -117,16 +125,14 @@ export const UiSchemaRules = {
         const effect = rule.effect;
         const active = (effect === 'SHOW' || effect === 'ENABLE') ? conditionMet : !conditionMet;
 
-        element.toggleAttribute('data-rule-inactive', !active);
+        if (element instanceof HTMLFieldSetElement) {
+            element.disabled = !active;
+        }
 
         if (effect === 'SHOW' || effect === 'HIDE') {
             element.classList.toggle('d-none', !active);
             this.applyToTab(element, form, !active);
         }
-
-        element.querySelectorAll('input, select, textarea').forEach(el => {
-            el.disabled = el.closest('[data-rule-inactive]') !== null;
-        });
     },
 
     /**
@@ -260,7 +266,8 @@ export const UiSchemaRules = {
      * Reads the current value of a named form field from the DOM.
      *
      * Handles: regular inputs, checkboxes (single + groups), radio buttons,
-     * single selects, multiple selects.
+     * single selects, multiple selects, and the hidden inputs of a list (the
+     * chips of a field of chips).
      *
      * @param {string}  fieldName The field name (without [] suffix).
      * @param {Element} form      The <form> element to search within.
@@ -274,6 +281,12 @@ export const UiSchemaRules = {
         );
         if (checkboxGroup.length > 0) {
             return Array.from(checkboxGroup).map(cb => cb.value);
+        }
+
+        // A list in hidden inputs (name="field[]"): the chips of a field of chips.
+        const items = form.querySelectorAll(`input[type="hidden"][name="${fieldName}[]"]`);
+        if (items.length > 0) {
+            return Array.from(items).map(item => item.value);
         }
 
         // Single checkbox (boolean field).
@@ -327,18 +340,5 @@ export const UiSchemaRules = {
         }
         const [first, ...levels] = match[1].split('/properties/');
         return first + levels.map(level => `[${level}]`).join('');
-    },
-
-    /**
-     * Recursively collects all trigger field names referenced in a condition.
-     *
-     * @param {Object} condition Parsed condition (simple or composite).
-     * @returns {string[]}
-     */
-    collectTriggerNames(condition) {
-        if (condition.type === 'AND' || condition.type === 'OR') {
-            return condition.conditions.flatMap(c => this.collectTriggerNames(c));
-        }
-        return [this.extractFieldName(condition.scope)];
     },
 };

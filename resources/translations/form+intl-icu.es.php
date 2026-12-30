@@ -15,4 +15,11 @@ return [
     'Generate a random password' => 'Generar una contraseña aleatoria',
     'Copy value' => 'Copiar valor',
     'Value from field "{title}" copied.' => 'Valor del campo "{title}" copiado.',
+    'Remove {value}' => 'Quitar {value}',
+    'Add row' => 'Agregar fila',
+    'Remove row' => 'Quitar fila',
+    'Search' => 'Buscar',
+    'Select all' => 'Seleccionar todo',
+    'Select all in {group}' => 'Seleccionar todo en {group}',
+    'No option matches the search.' => 'Ninguna opción coincide con la búsqueda.',
 ];

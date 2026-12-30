@@ -84,6 +84,8 @@ return [
         'El valor o el título de una opción debe ser un string, un número o un booleano, se entregó {given}.',
     'The "widget" option of the control "{scope}" must be a string, {given} given.' =>
         'La opción "widget" del control "{scope}" debe ser un string, se entregó {given}.',
+    'The type "{type}" of the control "{scope}" is not a type of an input.' =>
+        'El tipo "{type}" del control "{scope}" no es un tipo de input.',
     'Invalid PCRE pattern in rule condition: "{pattern}": {error}' =>
         'Patrón PCRE inválido en la condición de la regla: "{pattern}": {error}',
 
@@ -128,6 +130,8 @@ return [
         'La opción "renderer" en CollectionWidgetRenderer debe ser una instancia de FormRendererInterface.',
     'CollectionWidgetRenderer requires an ArraySchemaInterface property.' =>
         'CollectionWidgetRenderer requiere una propiedad ArraySchemaInterface.',
+    'The collection "{name}" needs the schema of its items: the array has no "items".' =>
+        'La colección "{name}" necesita el esquema de sus items: el array no tiene "items".',
     'The "{key}" of the field "{name}" must be greater than 0, {value} given.' =>
         'El "{key}" del campo "{name}" debe ser mayor que 0, se recibió {value}.',
     'The "renderer" option in InputWidgetRenderer must be an instance of FormRendererInterface.' =>
@@ -180,4 +184,18 @@ return [
         'No se puede crear el directorio de los registros de formularios "{directory}".',
     'The configuration of PHPUnit "{file}" can not be read.' =>
         'No se puede leer la configuración de PHPUnit "{file}".',
+    'The control "{scope}" has its choices in groups and the option "choice_groups" too: write only one of them.' =>
+        'El control "{scope}" tiene sus opciones en grupos y también la opción "choice_groups": escribe solo una de ellas.',
+    'The choice "{value}" of the control "{scope}" is in more than one group.' =>
+        'La opción "{value}" del control "{scope}" está en más de un grupo.',
+    'The choice "{value}" of the control "{scope}" is in no group.' =>
+        'La opción "{value}" del control "{scope}" no está en ningún grupo.',
+    'The group "{group}" of the control "{scope}" has the value "{value}", which is not one of its choices.' =>
+        'El grupo "{group}" del control "{scope}" tiene el valor "{value}", que no es una de sus opciones.',
+    'The group "{group}" of the control "{scope}" has no choices.' =>
+        'El grupo "{group}" del control "{scope}" no tiene opciones.',
+    'The option "search" of the control "{scope}" must be a boolean or an integer greater than 0, {type} given.' =>
+        'La opción "search" del control "{scope}" debe ser un booleano o un entero mayor que 0, se entregó {type}.',
+    'The control "{scope}" has its choices in groups, which only the widget of checkboxes draws.' =>
+        'El control "{scope}" tiene sus opciones en grupos, que solo dibuja el widget de checkboxes.',
 ];

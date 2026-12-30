@@ -92,13 +92,21 @@ final class SchemaFromArrayTest extends TestCase
     }
 
     #[Test]
-    public function shouldCastTheLimitsOfAnIntegerToInteger(): void
+    public function shouldKeepTheLimitsOfAnIntegerAsTheyAreWritten(): void
     {
-        $schema = PropertySchemaFactory::create(['type' => 'integer', 'maximum' => 5.7, 'minimum' => 1]);
+        $definition = [
+            'type' => 'integer',
+            'exclusiveMaximum' => 9.5,
+            'exclusiveMinimum' => -0.5,
+            'maximum' => 5.7,
+            'minimum' => 1,
+            'multipleOf' => 1.5,
+        ];
+
+        $schema = PropertySchemaFactory::create($definition);
 
         $this->assertInstanceOf(IntegerSchema::class, $schema);
-        $this->assertSame(5, $schema->getMaximum());
-        $this->assertSame(1, $schema->getMinimum());
+        $this->assertSame($definition, $schema->toArray());
     }
 
     #[Test]

@@ -18,17 +18,47 @@ use Derafu\Form\Contract\Renderer\FormRendererInterface;
 use Derafu\Form\Contract\Renderer\WidgetRendererInterface;
 use Derafu\Form\Contract\Schema\ArraySchemaInterface;
 use Derafu\Form\Renderer\Support\RequiredField;
+use Derafu\Form\Renderer\Support\UiText;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException as InvalidArgumentException;
 use Derafu\Value\ValueType;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
- * Renderer for multiple checkboxes.
+ * Renderer for multiple checkboxes: an array whose items have choices.
  *
- * This class handles the rendering of multiple checkbox groups from array
- * fields.
+ * Options of the control:
+ *
+ *   - `search`: `true` draws an input that filters the options by their
+ *     label; an integer draws it only when the field has at least that many
+ *     options. `false` (the default) draws none.
+ *   - `select_all`: `true` draws a box that checks or unchecks all the
+ *     options (and one in each group). `false` by default.
+ *   - `choice_groups`: the options in groups, each one with its `label` and
+ *     the `values` of its choices; every choice is in one group. The
+ *     shorthand of `choices` in groups writes it.
+ *
+ * With `search` or `select_all` the widget also shows how many options are
+ * checked of all of them. The script of the widget (`checkboxes-widget.js`)
+ * filters, checks and keeps that count; the server draws the state of the
+ * field as it is. The texts of the widget are in the language of the
+ * translator (see UiText).
  */
 final class CheckboxWidgetRenderer implements WidgetRendererInterface
 {
+    /**
+     * Constructor.
+     *
+     * @param TranslatorInterface|null $translator The translator of the texts
+     * of the widget, or `null` for English.
+     * @param string|null $locale The locale of the texts, or `null` for the
+     * one of the translator.
+     */
+    public function __construct(
+        private readonly ?TranslatorInterface $translator = null,
+        private readonly ?string $locale = null,
+    ) {
+    }
+
     /**
      * {@inheritDoc}
      *
@@ -50,7 +80,7 @@ final class CheckboxWidgetRenderer implements WidgetRendererInterface
         $customAttrs = $reader->getMapOf('attr', ValueType::scalar()) ?? [];
 
         $property = $field->getProperty();
-        $control = $field->getControl();
+        $scope = $field->getControl()->getScope();
 
         // Determine if there are errors.
         $hasErrors = !$field->isValid();
@@ -91,17 +121,58 @@ final class CheckboxWidgetRenderer implements WidgetRendererInterface
             ]);
         }
 
+        $search = $this->search($options['search'] ?? false, count($choices), $scope);
+        $selectAll = $reader->getBool('select_all') ?? false;
+
+        // The options, in their groups (one without label when the choices are
+        // not in groups), with the position of each one in the field.
+        $groupReaders = $reader->getReaders('choice_groups', ValueType::map());
+        $groups = [];
+        $position = 0;
+        $checked = 0;
+        foreach ($this->groups($groupReaders, $choices, $scope) as $group) {
+            $groupOptions = [];
+            foreach ($group['values'] as $choiceValue) {
+                $isChecked = in_array($choiceValue, $value);
+                $groupOptions[] = [
+                    'value' => $choiceValue,
+                    'label' => $choices[$choiceValue],
+                    'id' => $name . '_' . $position . '_field',
+                    'checked' => $isChecked,
+                ];
+                $position++;
+                $checked += $isChecked ? 1 : 0;
+            }
+            $groups[] = [
+                'label' => $group['label'],
+                'options' => $groupOptions,
+                'all_checked' => !in_array(false, array_column($groupOptions, 'checked'), true),
+                'select_all_label' => $group['label'] === null
+                    ? null
+                    : UiText::trans($this->translator, $this->locale, 'Select all in {group}', ['group' => $group['label']]),
+            ];
+        }
+
         // Prepare context for template.
         $context = [
             'field' => $field,
             'options' => $options,
-            'choices' => $choices,
-            'value' => $value,
+            'groups' => $groups,
+            'in_groups' => $groupReaders !== null,
             'name' => $name,
             'attrs' => $customAttrs,
             'widget_class' => $widgetClass,
             'has_errors' => $hasErrors,
             'required' => RequiredField::isAnnounced($field),
+            'search' => $search,
+            'select_all' => $selectAll,
+            'checked_count' => $checked,
+            'total_count' => count($choices),
+            'texts' => [
+                'search' => UiText::trans($this->translator, $this->locale, 'Search'),
+                'select_all' => UiText::trans($this->translator, $this->locale, 'Select all'),
+                'no_match' => UiText::trans($this->translator, $this->locale, 'No option matches the search.'),
+            ],
         ];
 
         // Render the template.
@@ -109,5 +180,97 @@ final class CheckboxWidgetRenderer implements WidgetRendererInterface
             'form/widget/checkbox',
             $context
         );
+    }
+
+    /**
+     * Whether the search is drawn, from the option `search`: `true`, `false`,
+     * or the number of options from which it is drawn.
+     *
+     * @param mixed $search The option.
+     * @param int $count The number of options of the field.
+     * @param string $scope The scope of the control.
+     * @throws InvalidArgumentException If the option is not one of those.
+     */
+    private function search(mixed $search, int $count, string $scope): bool
+    {
+        if (is_bool($search)) {
+            return $search;
+        }
+
+        if (!is_int($search) || $search < 1) {
+            throw new InvalidArgumentException([
+                'The option "search" of the control "{scope}" must be a boolean or an integer greater than 0, {type} given.',
+                'scope' => $scope,
+                'type' => get_debug_type($search),
+            ]);
+        }
+
+        return $count >= $search;
+    }
+
+    /**
+     * The groups of the options: the ones of the option `choice_groups`, or
+     * one without label with every choice.
+     *
+     * @param list<ArrayReader<array-key>>|null $readers The groups of the
+     * option `choice_groups`, or `null` if it has none.
+     * @param array<array-key, string> $choices The choices of the field.
+     * @param string $scope The scope of the control.
+     * @return list<array{label: string|null, values: list<array-key>}>
+     * @throws InvalidArgumentException If a group is not what it must be, a
+     * value is not a choice, or a choice is in more than one group or in none.
+     */
+    private function groups(?array $readers, array $choices, string $scope): array
+    {
+        if ($readers === null) {
+            return [['label' => null, 'values' => array_keys($choices)]];
+        }
+
+        $groups = [];
+        $grouped = [];
+        foreach ($readers as $group) {
+            $group->assertOnlyKeys('label', 'values');
+            $label = $group->requireString('label');
+            $values = [];
+            foreach ($group->requireList('values') as $groupValue) {
+                if (!(is_int($groupValue) || is_string($groupValue)) || !array_key_exists($groupValue, $choices)) {
+                    throw new InvalidArgumentException([
+                        'The group "{group}" of the control "{scope}" has the value "{value}", which is not one of its choices.',
+                        'group' => $label,
+                        'scope' => $scope,
+                        'value' => is_scalar($groupValue) ? (string) $groupValue : get_debug_type($groupValue),
+                    ]);
+                }
+                if (array_key_exists($groupValue, $grouped)) {
+                    throw new InvalidArgumentException([
+                        'The choice "{value}" of the control "{scope}" is in more than one group.',
+                        'value' => $groupValue,
+                        'scope' => $scope,
+                    ]);
+                }
+                $grouped[$groupValue] = true;
+                $values[] = $groupValue;
+            }
+            if ($values === []) {
+                throw new InvalidArgumentException([
+                    'The group "{group}" of the control "{scope}" has no choices.',
+                    'group' => $label,
+                    'scope' => $scope,
+                ]);
+            }
+            $groups[] = ['label' => $label, 'values' => $values];
+        }
+
+        foreach (array_keys($choices) as $choiceValue) {
+            if (!array_key_exists($choiceValue, $grouped)) {
+                throw new InvalidArgumentException([
+                    'The choice "{value}" of the control "{scope}" is in no group.',
+                    'value' => $choiceValue,
+                    'scope' => $scope,
+                ]);
+            }
+        }
+
+        return $groups;
     }
 }

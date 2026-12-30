@@ -1,0 +1,313 @@
+{
+    "meta": {
+        "name": "Checkboxes",
+        "description": "Fields of checkboxes with a search that filters the options and a box that checks all of them. Covers one long list, the options of one field in groups (a card for each group, with one search for all of them), and a field for each group in its own card.",
+        "tags": [
+            "array",
+            "checkboxes",
+            "search"
+        ]
+    },
+    "form": {
+        "schema": {
+            "type": "object",
+            "properties": {
+                "countries": {
+                    "type": "array",
+                    "title": "Countries",
+                    "description": "The search shows up from 10 options, and the box above checks or unchecks the options that are visible.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "uniqueItems": true
+                },
+                "permissions": {
+                    "type": "array",
+                    "title": "Permissions",
+                    "description": "The permissions of a role, in a group for each module: one field, with one search for all the groups.",
+                    "items": {
+                        "type": "string"
+                    },
+                    "uniqueItems": true
+                },
+                "permissions_apps": {
+                    "type": "array",
+                    "title": "Apps",
+                    "items": {
+                        "type": "string"
+                    },
+                    "uniqueItems": true
+                },
+                "permissions_identity": {
+                    "type": "array",
+                    "title": "Identity",
+                    "items": {
+                        "type": "string"
+                    },
+                    "uniqueItems": true
+                },
+                "permissions_notifications": {
+                    "type": "array",
+                    "title": "Notifications",
+                    "items": {
+                        "type": "string"
+                    },
+                    "uniqueItems": true
+                },
+                "permissions_billing": {
+                    "type": "array",
+                    "title": "Billing",
+                    "items": {
+                        "type": "string"
+                    },
+                    "uniqueItems": true
+                }
+            }
+        },
+        "uischema": {
+            "type": "Categorization",
+            "elements": [
+                {
+                    "type": "Category",
+                    "label": "One list",
+                    "elements": [
+                        {
+                            "type": "Control",
+                            "scope": "#/properties/countries",
+                            "options": {
+                                "choices": {
+                                    "argentina": "Argentina",
+                                    "australia": "Australia",
+                                    "austria": "Austria",
+                                    "belgium": "Belgium",
+                                    "bolivia": "Bolivia",
+                                    "brazil": "Brazil",
+                                    "canada": "Canada",
+                                    "chile": "Chile",
+                                    "china": "China",
+                                    "colombia": "Colombia",
+                                    "cote_divoire": "Côte d'Ivoire",
+                                    "costa_rica": "Costa Rica",
+                                    "denmark": "Denmark",
+                                    "ecuador": "Ecuador",
+                                    "finland": "Finland",
+                                    "france": "France",
+                                    "germany": "Germany",
+                                    "greece": "Greece",
+                                    "india": "India",
+                                    "ireland": "Ireland",
+                                    "italy": "Italy",
+                                    "japan": "Japan",
+                                    "mexico": "Mexico",
+                                    "netherlands": "Netherlands",
+                                    "new_zealand": "New Zealand",
+                                    "norway": "Norway",
+                                    "panama": "Panama",
+                                    "paraguay": "Paraguay",
+                                    "peru": "Peru",
+                                    "poland": "Poland",
+                                    "portugal": "Portugal",
+                                    "south_korea": "South Korea",
+                                    "spain": "Spain",
+                                    "sweden": "Sweden",
+                                    "switzerland": "Switzerland",
+                                    "united_kingdom": "United Kingdom",
+                                    "united_states": "United States",
+                                    "uruguay": "Uruguay",
+                                    "venezuela": "Venezuela"
+                                },
+                                "search": 10,
+                                "select_all": true
+                            }
+                        }
+                    ]
+                },
+                {
+                    "type": "Category",
+                    "label": "In groups",
+                    "elements": [
+                        {
+                            "type": "Control",
+                            "scope": "#/properties/permissions",
+                            "options": {
+                                "choices": [
+                                    {
+                                        "label": "Apps",
+                                        "choices": {
+                                            "apps.organization.manage": "Manage the apps of an organization (apps.organization.manage)",
+                                            "apps.organization.view": "View the apps of an organization (apps.organization.view)",
+                                            "apps.resource.manage": "Manage the apps of a resource (apps.resource.manage)",
+                                            "apps.resource.view": "View the apps of a resource (apps.resource.view)"
+                                        }
+                                    },
+                                    {
+                                        "label": "Identity",
+                                        "choices": {
+                                            "identity.audit.view": "View the audit of an organization (identity.audit.view)",
+                                            "identity.collaborators.manage": "Manage the collaborators of an organization (identity.collaborators.manage)",
+                                            "identity.collaborators.view": "View the collaborators of an organization (identity.collaborators.view)",
+                                            "identity.members.manage": "Manage the members of an organization (identity.members.manage)",
+                                            "identity.members.view": "View the members of an organization (identity.members.view)",
+                                            "identity.roles.manage": "Manage the roles of an organization (identity.roles.manage)",
+                                            "identity.roles.view": "View the roles of an organization (identity.roles.view)",
+                                            "identity.settings.manage": "Manage the settings of an organization (identity.settings.manage)",
+                                            "identity.teams.manage": "Manage the teams of an organization (identity.teams.manage)",
+                                            "identity.teams.view": "View the teams of an organization (identity.teams.view)"
+                                        }
+                                    },
+                                    {
+                                        "label": "Notifications",
+                                        "choices": {
+                                            "notifications.webhooks.audit": "Audit the webhooks of an organization (notifications.webhooks.audit)",
+                                            "notifications.webhooks.manage": "Manage the webhooks of an organization (notifications.webhooks.manage)",
+                                            "notifications.resource.webhooks.manage": "Manage the webhooks of a resource (notifications.resource.webhooks.manage)"
+                                        }
+                                    },
+                                    {
+                                        "label": "Billing",
+                                        "choices": {
+                                            "billing.invoices.issue": "Issue invoices (billing.invoices.issue)",
+                                            "billing.invoices.view": "View invoices (billing.invoices.view)",
+                                            "billing.configuration.edit": "Edit the configuration of billing (billing.configuration.edit)"
+                                        }
+                                    }
+                                ],
+                                "search": true,
+                                "select_all": true
+                            }
+                        }
+                    ]
+                },
+                {
+                    "type": "Category",
+                    "label": "In cards",
+                    "elements": [
+                        {
+                            "type": "Label",
+                            "text": "A field for each module, each one in its card with its own search (from 5 options) and its own box that checks all."
+                        },
+                        {
+                            "type": "Group",
+                            "label": "Apps",
+                            "elements": [
+                                {
+                                    "type": "Control",
+                                    "scope": "#/properties/permissions_apps",
+                                    "options": {
+                                        "choices": {
+                                            "apps.organization.manage": "Manage the apps of an organization (apps.organization.manage)",
+                                            "apps.organization.view": "View the apps of an organization (apps.organization.view)",
+                                            "apps.resource.manage": "Manage the apps of a resource (apps.resource.manage)",
+                                            "apps.resource.view": "View the apps of a resource (apps.resource.view)"
+                                        },
+                                        "search": 5,
+                                        "select_all": true,
+                                        "label_attr": {
+                                            "class": "visually-hidden"
+                                        }
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            "type": "Group",
+                            "label": "Identity",
+                            "elements": [
+                                {
+                                    "type": "Control",
+                                    "scope": "#/properties/permissions_identity",
+                                    "options": {
+                                        "choices": {
+                                            "identity.audit.view": "View the audit of an organization (identity.audit.view)",
+                                            "identity.collaborators.manage": "Manage the collaborators of an organization (identity.collaborators.manage)",
+                                            "identity.collaborators.view": "View the collaborators of an organization (identity.collaborators.view)",
+                                            "identity.members.manage": "Manage the members of an organization (identity.members.manage)",
+                                            "identity.members.view": "View the members of an organization (identity.members.view)",
+                                            "identity.roles.manage": "Manage the roles of an organization (identity.roles.manage)",
+                                            "identity.roles.view": "View the roles of an organization (identity.roles.view)",
+                                            "identity.settings.manage": "Manage the settings of an organization (identity.settings.manage)",
+                                            "identity.teams.manage": "Manage the teams of an organization (identity.teams.manage)",
+                                            "identity.teams.view": "View the teams of an organization (identity.teams.view)"
+                                        },
+                                        "search": 5,
+                                        "select_all": true,
+                                        "label_attr": {
+                                            "class": "visually-hidden"
+                                        }
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            "type": "Group",
+                            "label": "Notifications",
+                            "elements": [
+                                {
+                                    "type": "Control",
+                                    "scope": "#/properties/permissions_notifications",
+                                    "options": {
+                                        "choices": {
+                                            "notifications.webhooks.audit": "Audit the webhooks of an organization (notifications.webhooks.audit)",
+                                            "notifications.webhooks.manage": "Manage the webhooks of an organization (notifications.webhooks.manage)",
+                                            "notifications.resource.webhooks.manage": "Manage the webhooks of a resource (notifications.resource.webhooks.manage)"
+                                        },
+                                        "search": 5,
+                                        "select_all": true,
+                                        "label_attr": {
+                                            "class": "visually-hidden"
+                                        }
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            "type": "Group",
+                            "label": "Billing",
+                            "elements": [
+                                {
+                                    "type": "Control",
+                                    "scope": "#/properties/permissions_billing",
+                                    "options": {
+                                        "choices": {
+                                            "billing.invoices.issue": "Issue invoices (billing.invoices.issue)",
+                                            "billing.invoices.view": "View invoices (billing.invoices.view)",
+                                            "billing.configuration.edit": "Edit the configuration of billing (billing.configuration.edit)"
+                                        },
+                                        "search": 5,
+                                        "select_all": true,
+                                        "label_attr": {
+                                            "class": "visually-hidden"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+        "data": {
+            "countries": [
+                "chile",
+                "peru"
+            ],
+            "permissions": [
+                "apps.organization.view",
+                "identity.members.view",
+                "identity.roles.view"
+            ],
+            "permissions_apps": [
+                "apps.resource.view"
+            ],
+            "permissions_identity": [
+                "identity.teams.view"
+            ],
+            "permissions_notifications": [
+                "notifications.resource.webhooks.manage"
+            ],
+            "permissions_billing": [
+                "billing.configuration.edit"
+            ]
+        }
+    }
+}

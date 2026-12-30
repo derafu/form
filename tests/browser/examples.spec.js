@@ -97,7 +97,7 @@ for (const {code, definition} of examples) {
         expect(scriptErrors, 'errors of JavaScript').toEqual([]);
 
         const disabled = await page.locator('form').evaluate(form => [...new Set([...form.elements]
-            .filter(control => control.disabled && control.name !== '')
+            .filter(control => control.matches(':disabled') && control.name !== '')
             .map(control => control.name))]);
 
         // The browser finds invalid only the fields that the example says.

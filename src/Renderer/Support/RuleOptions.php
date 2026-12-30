@@ -24,11 +24,11 @@ use Derafu\Form\UiSchema\UiSchemaRuleEffect;
  * rules does.
  *
  * The element carries its rule (`rule`) so that the script of the rules follows
- * the changes. An element whose rule is not active is marked
- * (`rule_initially_inactive`), and it is hidden (`rule_initially_hidden`) if
- * its rule is about the visibility (SHOW, HIDE). The controls inside an element
- * whose rule is not active are disabled: the elements tell it to the ones that
- * they contain (`rule_container_inactive`).
+ * the changes. An element whose rule is not active is disabled
+ * (`rule_initially_inactive`): it is a fieldset, and a fieldset that is disabled
+ * disables every control inside it, also the ones of the fieldsets that it
+ * contains. It is hidden too (`rule_initially_hidden`) if its rule is about the
+ * visibility (SHOW, HIDE).
  */
 final class RuleOptions
 {
@@ -85,37 +85,5 @@ final class RuleOptions
         }
 
         return $values;
-    }
-
-    /**
-     * The options that an element passes to the elements that it contains: the
-     * ones that it got, and that they are inside an element whose rule is not
-     * active, when the rule of the element is not.
-     *
-     * @param array<string, mixed> $options The options that the element got.
-     * @param array<string, mixed> $ruleOptions The options of the element
-     * because of its rule.
-     * @return array<string, mixed>
-     */
-    public static function forChildren(array $options, array $ruleOptions): array
-    {
-        if (($ruleOptions['rule_initially_inactive'] ?? false) === true) {
-            $options['rule_container_inactive'] = true;
-        }
-
-        return $options;
-    }
-
-    /**
-     * Whether the controls of an element are disabled because of a rule: its
-     * own or the one of an element that contains it.
-     *
-     * @param array<string, mixed> $options The options of the element, with
-     * the ones of its rule.
-     */
-    public static function disables(array $options): bool
-    {
-        return ($options['rule_initially_inactive'] ?? false) === true
-            || ($options['rule_container_inactive'] ?? false) === true;
     }
 }

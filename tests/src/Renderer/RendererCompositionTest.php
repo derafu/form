@@ -163,7 +163,9 @@ final class RendererCompositionTest extends TestCase
         $evaluator = $this->service($container, UiSchemaRuleEvaluatorInterface::class);
         self::assertInstanceOf(InactiveRuleEvaluator::class, $evaluator);
         $html = $this->service($container, FormRendererInterface::class)->render($form);
-        self::assertMatchesRegularExpression('/<input[^>]*name="name"[^>]*disabled/', html_entity_decode($html));
+        // The evaluator says that the rule is not active: the row of the field
+        // is a fieldset that is disabled.
+        self::assertMatchesRegularExpression('/<fieldset[^>]*\sdisabled[\s>].*name="name"/s', html_entity_decode($html));
         self::assertSame(1, $evaluator->calls);
         $result = $this->service($container, FormDataProcessorInterface::class)->process($form, ['name' => 'Ada']);
         self::assertTrue($result->isValid());

@@ -618,4 +618,113 @@ final class FormChoicesShorthandTest extends TestCase
         $this->assertNotNull($detail);
         $this->assertSame([['type' => 'Label', 'text' => 'Item']], $detail['elements'] ?? null);
     }
+
+    // =========================================================================
+    // Choices in groups
+    // =========================================================================
+
+    /**
+     * Choices in groups, as a control of permissions by module has them.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function groupedChoices(): array
+    {
+        return [
+            ['label' => 'Apps', 'choices' => ['apps.view' => 'View apps', 'apps.manage' => 'Manage apps']],
+            ['label' => 'Identity', 'choices' => ['members.view' => 'View members']],
+        ];
+    }
+
+    public function testChoicesInGroupsAreEveryChoiceOfTheSchemaAndTheGroupsOfTheControl(): void
+    {
+        $form = $this->factory->create($this->def(
+            ['type' => 'array', 'items' => ['type' => 'string']],
+            ['choices' => self::groupedChoices(), 'search' => true]
+        ));
+
+        $property = $this->field($form, 'field')->getProperty();
+        $this->assertInstanceOf(ArraySchemaInterface::class, $property);
+        $this->assertSame(
+            ['apps.view' => 'View apps', 'apps.manage' => 'Manage apps', 'members.view' => 'View members'],
+            $property->getItems()?->getChoices()
+        );
+        $this->assertSame(
+            [
+                'search' => true,
+                'choice_groups' => [
+                    ['label' => 'Apps', 'values' => ['apps.view', 'apps.manage']],
+                    ['label' => 'Identity', 'values' => ['members.view']],
+                ],
+            ],
+            $this->field($form, 'field')->getControl()->getOptions()
+        );
+    }
+
+    public function testChoicesInGroupsAndTheGroupsWrittenTooAreRejected(): void
+    {
+        $this->expectException(\Derafu\Translation\Exception\Core\TranslatableLogicException::class);
+        $this->expectExceptionMessage('The control "#/properties/field" has its choices in groups and the option "choice_groups" too: write only one of them.');
+
+        $this->factory->create($this->def(
+            ['type' => 'array'],
+            ['choices' => self::groupedChoices(), 'choice_groups' => [['label' => 'Apps', 'values' => ['apps.view']]]]
+        ));
+    }
+
+    public function testAChoiceInTwoGroupsIsRejected(): void
+    {
+        $this->expectException(\Derafu\Translation\Exception\Core\TranslatableLogicException::class);
+        $this->expectExceptionMessage('The choice "apps.view" of the control "#/properties/field" is in more than one group.');
+
+        $this->factory->create($this->def(
+            ['type' => 'array'],
+            ['choices' => [...self::groupedChoices(), ['label' => 'Other', 'choices' => ['apps.view' => 'View apps']]]]
+        ));
+    }
+
+    /**
+     * @return array<string, array{list<mixed>, string}>
+     */
+    public static function wrongGroupsProvider(): array
+    {
+        return [
+            'a group that is not an array' => [
+                [['label' => 'Apps', 'choices' => ['a' => 'A']], 'B'],
+                'The key "choices.1" must be of type array, string given.',
+            ],
+            'a group without label' => [
+                [['choices' => ['a' => 'A']]],
+                'The key "choices.0.label" is required.',
+            ],
+            'a label that is not a text' => [
+                [['label' => 5, 'choices' => ['a' => 'A']]],
+                'The key "choices.0.label" must be of type string, int given.',
+            ],
+            'a group without choices' => [
+                [['label' => 'Apps']],
+                'The key "choices.0.choices" is required.',
+            ],
+            'a choice of a group that is not a text' => [
+                [['label' => 'Apps', 'choices' => ['a' => ['A']]]],
+                'The key "choices.0.choices.a" must be of type bool|float|int|string, array given.',
+            ],
+            'a group with another key' => [
+                [['label' => 'Apps', 'choices' => ['a' => 'A'], 'icon' => 'x']],
+                'The key "choices.0.icon" is not allowed; the allowed keys are: label, choices.',
+            ],
+        ];
+    }
+
+    /**
+     * @param list<mixed> $choices
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('wrongGroupsProvider')]
+    public function testAWrongGroupOfChoicesIsRejected(array $choices, string $message): void
+    {
+        $this->expectException(TranslatableInvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->factory->create($this->def(['type' => 'array'], ['choices' => $choices]));
+    }
 }

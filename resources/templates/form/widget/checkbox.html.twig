@@ -1,38 +1,107 @@
 {#
    This template renders a group of checkboxes.
-   It follows the same structure as other input templates.
+
+   Parameters:
+
+     - name: The name of the field (the checkboxes send name[]).
+     - groups: The options in their groups, each one with its label (null when
+       the choices are not in groups), its options (value, label, id
+       and checked), whether all of them are checked (all_checked) and the name
+       of its box that checks all (select_all_label).
+     - in_groups: Whether the choices are in groups (a fieldset for each one).
+     - attrs: The attributes of each checkbox.
+     - widget_class: The class of each checkbox.
+     - has_errors: Whether the field has errors.
+     - required: Whether the field is required.
+     - search: Whether the input that filters the options is drawn.
+     - select_all: Whether the boxes that check all the options are drawn.
+     - checked_count, total_count: How many options are checked, of all.
+     - texts: The texts of the widget (search, select_all and no_match).
+
+   The search and the boxes that check all have no name: they are not sent.
+   The script of the widget (checkboxes-widget.js) makes them work.
 #}
-<div class="checkbox-group d-flex flex-wrap gap-3" role="group"{% if required %} aria-required="true"{% endif %}>
-    {% for choice_value, label in choices %}
-        {% set checkbox_attrs = {
-            'type': 'checkbox',
-            'id': name ~ '_' ~ loop.index0 ~ '_field',
-            'name': name ~ '[]',
-            'value': choice_value,
-            'class': widget_class
-        }|merge(attrs|default({})) %}
 
-        {% if choice_value in (value|default([])) %}
-            {% set checkbox_attrs = checkbox_attrs|merge({'checked': 'checked'}) %}
+{% macro option(option, name, attrs, widget_class) %}
+    {% set checkbox_attrs = {
+        'type': 'checkbox',
+        'id': option.id,
+        'name': name ~ '[]',
+        'value': option.value,
+        'class': widget_class
+    }|merge(attrs|default({})) %}
+
+    {% if option.checked %}
+        {% set checkbox_attrs = checkbox_attrs|merge({'checked': 'checked'}) %}
+    {% endif %}
+
+    {# Generate the HTML attributes string. #}
+    {% set attr_string = '' %}
+    {% for attr_name, attr_value in checkbox_attrs %}
+        {% if attr_value is same as(true) %}
+            {% set attr_string = attr_string ~ ' ' ~ attr_name %}
+        {% elseif attr_value is not same as(false) %}
+            {% set attr_string = attr_string ~ ' ' ~ attr_name ~ '="' ~ attr_value|e('html_attr') ~ '"' %}
         {% endif %}
-
-        {# Generate the HTML attributes string. #}
-        {% set attr_string = '' %}
-        {% for attr_name, attr_value in checkbox_attrs %}
-            {% if attr_value is same as(true) %}
-                {% set attr_string = attr_string ~ ' ' ~ attr_name %}
-            {% elseif attr_value is not same as(false) %}
-                {% set attr_string = attr_string ~ ' ' ~ attr_name ~ '="' ~ attr_value|e('html_attr') ~ '"' %}
-            {% endif %}
-        {% endfor %}
-
-        <div class="form-check">
-            <input{{ attr_string|raw }}>
-            <label class="form-check-label" for="{{ checkbox_attrs.id }}">
-                {{ label }}
-            </label>
-        </div>
     {% endfor %}
+
+    <div class="form-check">
+        <input{{ attr_string|raw }}>
+        <label class="form-check-label" for="{{ checkbox_attrs.id }}">
+            {{ option.label }}
+        </label>
+    </div>
+{% endmacro %}
+
+<div class="derafu-form-checkboxes-widget" data-name="{{ name }}">
+    {% if search or select_all %}
+        <div class="derafu-form-checkboxes-tools d-flex flex-wrap align-items-center gap-3 mb-2">
+            {% if search %}
+                <input type="search" class="derafu-form-checkboxes-search form-control form-control-sm w-auto flex-grow-1"
+                       placeholder="{{ texts.search }}" aria-label="{{ texts.search }}"
+                       aria-controls="{{ name }}_options" autocomplete="off">
+            {% endif %}
+            {% if select_all %}
+                <div class="form-check mb-0">
+                    <input type="checkbox" class="derafu-form-checkboxes-all form-check-input" id="{{ name }}_all"{% if checked_count == total_count %} checked{% endif %}>
+                    <label class="form-check-label" for="{{ name }}_all">{{ texts.select_all }}</label>
+                </div>
+            {% endif %}
+            <span class="derafu-form-checkboxes-count small text-muted ms-auto" aria-live="polite">{{ checked_count }}/{{ total_count }}</span>
+        </div>
+    {% endif %}
+
+    {% if in_groups %}
+        <div id="{{ name }}_options" class="derafu-form-checkboxes-groups" role="group"{% if required %} aria-required="true"{% endif %}>
+            {% for group in groups %}
+                <fieldset class="derafu-form-checkboxes-group card mb-2">
+                    <legend class="card-header fs-6 mb-0 d-flex align-items-center gap-2">
+                        {% if select_all %}
+                            <input type="checkbox" class="derafu-form-checkboxes-group-all form-check-input m-0" aria-label="{{ group.select_all_label }}"{% if group.all_checked %} checked{% endif %}>
+                        {% endif %}
+                        <span>{{ group.label }}</span>
+                    </legend>
+                    <div class="card-body">
+                        <div class="checkbox-group d-flex flex-wrap gap-3">
+                            {% for option in group.options %}
+                                {{ _self.option(option, name, attrs, widget_class) }}
+                            {% endfor %}
+                        </div>
+                    </div>
+                </fieldset>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div id="{{ name }}_options" class="checkbox-group d-flex flex-wrap gap-3" role="group"{% if required %} aria-required="true"{% endif %}>
+            {% for option in groups[0].options %}
+                {{ _self.option(option, name, attrs, widget_class) }}
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    {% if search %}
+        <div class="derafu-form-checkboxes-empty small text-muted" hidden>{{ texts.no_match }}</div>
+    {% endif %}
 
     {% if has_errors and options.error_message is defined %}
         <div class="invalid-feedback d-block">

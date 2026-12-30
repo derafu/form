@@ -48,6 +48,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(\Derafu\Form\Renderer\Element\GroupRenderer::class)]
 #[CoversClass(\Derafu\Form\Renderer\Widget\CollectionWidgetRenderer::class)]
 #[CoversClass(\Derafu\Form\Renderer\Support\InputActionResolver::class)]
+#[UsesClass(\Derafu\Form\Renderer\Support\UiText::class)]
 #[CoversClass(\Derafu\Form\Renderer\Support\NumericLimits::class)]
 #[CoversClass(\Derafu\Form\Renderer\FormRenderer::class)]
 #[UsesClass(\Derafu\Form\Abstract\AbstractPropertySchema::class)]
@@ -94,6 +95,8 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\Derafu\Form\UiSchema\UiSchemaRule::class)]
 #[UsesClass(\Derafu\Form\UiSchema\HorizontalLayout::class)]
 #[CoversClass(\Derafu\Form\Renderer\Support\RequiredField::class)]
+#[CoversClass(\Derafu\Form\Renderer\Support\ControlId::class)]
+#[UsesClass(\Derafu\Form\Renderer\Widget\ChipsWidgetRenderer::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Schema\BooleanSchema::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Data\FieldPath::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Schema\SchemaGuesser::class)]
@@ -272,6 +275,13 @@ final class WidgetRenderingTest extends TestCase
             'duration' => ['duration', 'text'],
             'masked' => ['masked', 'text'],
             'regex' => ['regex', 'text'],
+            'ipv4' => ['ipv4', 'text'],
+            'ipv6' => ['ipv6', 'text'],
+            'hostname' => ['hostname', 'text'],
+            'uuid' => ['uuid', 'text'],
+            'datetime' => ['datetime', 'datetime-local'],
+            'percent' => ['percent', 'number'],
+            'image' => ['image', 'file'],
             'type of input' => ['search', 'search'],
         ];
     }
@@ -327,7 +337,8 @@ final class WidgetRenderingTest extends TestCase
 
         $html = (new FormTestContainer())->getFormRenderer()->render($form);
 
-        $this->assertMatchesRegularExpression('/<input[^>]*name="field"[^>]*disabled/', html_entity_decode($html));
+        // The row of the field is a fieldset that is disabled.
+        $this->assertMatchesRegularExpression('/<fieldset[^>]*\sdisabled[\s>].*name="field"/s', html_entity_decode($html));
     }
 
     #[Test]
@@ -585,6 +596,39 @@ final class WidgetRenderingTest extends TestCase
         }
     }
 
+    /**
+     * A hidden field is only its input: it has no label, no help and no
+     * errors in its row, because nothing of it is seen. Its errors are errors
+     * of the form as a whole.
+     */
+    #[Test]
+    public function shouldDrawAHiddenFieldAsItsInputAndItsErrorsWithTheOnesOfTheForm(): void
+    {
+        $form = (new FormFactory())->create([
+            'schema' => ['type' => 'object', 'properties' => [
+                'token' => ['type' => 'string', 'title' => 'Token', 'description' => 'The token.'],
+                'name' => ['type' => 'string'],
+            ]],
+            'uischema' => ['type' => 'VerticalLayout', 'elements' => [
+                ['type' => 'Control', 'scope' => '#/properties/token', 'options' => ['type' => 'hidden']],
+                ['type' => 'Control', 'scope' => '#/properties/name'],
+            ]],
+            'errors' => ['token' => ['The token expired.']],
+            'options' => ['csrf_protection' => false],
+        ]);
+        $renderer = (new FormTestContainer())->getFormRenderer();
+        $token = $form->getField('token');
+        $this->assertNotNull($token);
+
+        $this->assertMatchesRegularExpression('/^\s*<input type="hidden"[^>]*name="token"[^>]*>\s*$/', $renderer->renderRow($token));
+
+        $html = $renderer->renderBody($form);
+        $this->assertSame(1, substr_count($html, 'The token expired.'));
+        $this->assertMatchesRegularExpression('#<ul class="list-unstyled mb-3 text-danger">\s*<li>[^<]*<i [^>]*></i> The token expired.</li>#', $html);
+        $this->assertStringNotContainsString('Token', $html);
+        $this->assertStringNotContainsString('The token.', $html);
+    }
+
     #[Test]
     public function shouldNotAskInTheBrowserForWhatCanNotBeAnswered(): void
     {
@@ -622,11 +666,12 @@ final class WidgetRenderingTest extends TestCase
         $factory = new FormFactory();
 
         $hidden = html_entity_decode((new FormTestContainer())->getFormRenderer()->render($factory->create($definition('no'))));
-        $this->assertMatchesRegularExpression('/<input[^>]*name="field"[^>]*disabled/', $hidden);
+        $this->assertMatchesRegularExpression('/<fieldset[^>]*\sdisabled[\s>].*name="field"/s', $hidden);
         $this->assertStringContainsString('d-none', $hidden);
 
         $shown = html_entity_decode((new FormTestContainer())->getFormRenderer()->render($factory->create($definition('yes'))));
-        $this->assertDoesNotMatchRegularExpression('/<input[^>]*name="field"[^>]*disabled/', $shown);
+        $this->assertStringContainsString('<fieldset', $shown);
+        $this->assertDoesNotMatchRegularExpression('/<fieldset[^>]*\sdisabled[\s>]/', $shown);
     }
 
     #[Test]
@@ -857,6 +902,84 @@ final class WidgetRenderingTest extends TestCase
         return $attributes;
     }
 
+    /**
+     * The label of a field points to its control (the `for` of a label is the
+     * id of the control that it labels): to the id that the options give to
+     * the control, when they give one.
+     *
+     * @return array<string, array{array<string, mixed>, array<string, mixed>}>
+     */
+    public static function provideFieldsOfOneControl(): array
+    {
+        return [
+            'a text' => [[], []],
+            'a number' => [['type' => 'integer'], []],
+            'a textarea' => [[], ['options' => ['type' => 'textarea']]],
+            'a select' => [['enum' => ['a', 'b']], []],
+            'a checkbox' => [['type' => 'boolean'], []],
+            'chips' => [['type' => 'array', 'items' => ['type' => 'string']], ['options' => ['type' => 'chips']]],
+            'a slider' => [['type' => 'integer'], ['options' => ['type' => 'slider']]],
+            'a range' => [['type' => 'integer'], ['options' => ['type' => 'range']]],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $property
+     * @param array<string, mixed> $control
+     */
+    #[Test]
+    #[DataProvider('provideFieldsOfOneControl')]
+    public function shouldPointTheLabelToTheIdOfTheControl(array $property, array $control): void
+    {
+        foreach ([[], ['attr' => ['id' => 'mine']]] as $options) {
+            $html = $this->row($property, $control, $options);
+            $id = $options === [] ? 'field_field' : 'mine';
+
+            $this->assertSame(1, preg_match('/<label\b[^>]*\bfor="([^"]*)"/', $html, $label));
+            $this->assertSame($id, $label[1] ?? null);
+            $this->assertSame(1, preg_match_all('/<(?:input|select|textarea)\b[^>]*\bid="' . $id . '"/', $html));
+        }
+    }
+
+    /**
+     * A field of several controls is a group of them: its label is the legend
+     * of the fieldset of the group (a label of HTML points to one control),
+     * and every label that it has points to a control that exists.
+     *
+     * @return array<string, array{array<string, mixed>, array<string, mixed>}>
+     */
+    public static function provideFieldsOfSeveralControls(): array
+    {
+        return [
+            'radios' => [['enum' => ['a', 'b']], ['options' => ['widget' => 'radio']]],
+            'checkboxes' => [['type' => 'array', 'items' => ['type' => 'string', 'enum' => ['a', 'b']]], []],
+            'a collection of objects' => [['type' => 'array', 'items' => ['type' => 'object', 'properties' => ['x' => ['type' => 'string']]]], []],
+            'a collection of integers' => [['type' => 'array', 'items' => ['type' => 'integer']], ['options' => ['widget' => 'collection']]],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $property
+     * @param array<string, mixed> $control
+     */
+    #[Test]
+    #[DataProvider('provideFieldsOfSeveralControls')]
+    public function shouldDrawTheLabelOfAFieldOfSeveralControlsAsTheLegendOfItsGroup(array $property, array $control): void
+    {
+        $html = $this->row($property + ['title' => 'Things'], $control, [], [], true);
+        $document = \Dom\HTMLDocument::createFromString('<!DOCTYPE html><body>' . $html, LIBXML_NOERROR);
+
+        $legend = $document->querySelector('fieldset > legend');
+        $this->assertNotNull($legend);
+        $this->assertSame('Things*', preg_replace('/\s+/', '', $legend->textContent ?? ''));
+
+        foreach ($document->querySelectorAll('label') as $label) {
+            $target = $document->getElementById($label->getAttribute('for') ?? '');
+            $this->assertNotNull($target, 'The label "' . trim($label->textContent ?? '') . '" points to no control.');
+            $this->assertContains($target->localName, ['input', 'select', 'textarea']);
+        }
+    }
+
     #[Test]
     public function shouldDrawAnInputWithTheNameTheIdAndTheClassOfAText(): void
     {
@@ -967,6 +1090,11 @@ final class WidgetRenderingTest extends TestCase
             'limits that are multiples' => [['type' => 'integer', 'minimum' => -6, 'maximum' => 6, 'multipleOf' => 3], '-6', '6', '3'],
             'the stricter of each pair of limits' => [['type' => 'integer', 'minimum' => 2, 'exclusiveMinimum' => 4, 'maximum' => 9, 'exclusiveMaximum' => 20], '5', '9', '1'],
             'the stricter of a pair, the inclusive one' => [['type' => 'number', 'minimum' => 5, 'exclusiveMinimum' => 1], '5', null, 'any'],
+            'a decimal minimum of a number without multiples' => [['type' => 'number', 'minimum' => 0.5], '0.5', null, 'any'],
+            'the multiples of a decimal of three decimals' => [['type' => 'number', 'minimum' => 0, 'maximum' => 1, 'multipleOf' => 0.125], '0', '1', '0.125'],
+            'a large limit with decimals' => [['type' => 'number', 'minimum' => 0, 'maximum' => 10000000.5], '0', '10000000.5', 'any'],
+            'decimals that are not exact in binary' => [['type' => 'number', 'minimum' => 0.29, 'maximum' => 1.1, 'multipleOf' => 0.01], '0.29', '1.1', '0.01'],
+            'negative decimal limits' => [['type' => 'number', 'minimum' => -0.5, 'maximum' => 0.5, 'multipleOf' => 0.25], '-0.5', '0.5', '0.25'],
         ];
     }
 
@@ -1040,6 +1168,11 @@ final class WidgetRenderingTest extends TestCase
             'the limits of the control that are zero' => [['type' => 'number', 'minimum' => 5, 'maximum' => 50], ['min' => -10, 'max' => 0], '-10', '0', '1', '-5'],
             'a step of the control over the multiples' => [['type' => 'integer', 'minimum' => 3, 'multipleOf' => 5], ['step' => 10], '5', '95', '10', '55'],
             'limits that leave no value' => [['type' => 'integer', 'minimum' => 10, 'maximum' => 11, 'multipleOf' => 3], [], '12', '9', '3', '12'],
+            'a decimal minimum of a number without multiples' => [['type' => 'number', 'minimum' => 0.5, 'maximum' => 2], [], '0.5', '1.5', '1', '1.5'],
+            'a decimal minimum of an integer' => [['type' => 'integer', 'minimum' => 0.5, 'maximum' => 3], [], '1', '3', '1', '2'],
+            'a negative exclusive minimum' => [['type' => 'number', 'exclusiveMinimum' => -5, 'maximum' => 5], [], '-4', '5', '1', '1'],
+            'a minimum over the exclusive minimum' => [['type' => 'number', 'minimum' => 5, 'exclusiveMinimum' => 1, 'maximum' => 9], [], '5', '9', '1', '7'],
+            'an exclusive maximum with the step of the control' => [['type' => 'integer', 'minimum' => 0, 'exclusiveMaximum' => 10], ['step' => 3], '0', '9', '3', '6'],
         ];
     }
 

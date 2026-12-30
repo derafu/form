@@ -20,80 +20,80 @@ interface IntegerSchemaInterface extends PropertySchemaInterface
     /**
      * Gets the exclusive maximum that the property value can reach.
      *
-     * @return int|null
+     * @return int|float|null
      * @link https://www.learnjsonschema.com/2020-12/validation/exclusivemaximum/
      */
-    public function getExclusiveMaximum(): int|null;
+    public function getExclusiveMaximum(): int|float|null;
 
     /**
      * Sets the exclusive maximum that the property value can reach.
      *
-     * @param int $exclusiveMaximum
+     * @param int|float $exclusiveMaximum
      * @return static The current instance.
      */
-    public function setExclusiveMaximum(int $exclusiveMaximum): static;
+    public function setExclusiveMaximum(int|float $exclusiveMaximum): static;
 
     /**
      * Gets the exclusive minimum that the property value can reach.
      *
-     * @return int|null
+     * @return int|float|null
      * @link https://www.learnjsonschema.com/2020-12/validation/exclusiveminimum/
      */
-    public function getExclusiveMinimum(): int|null;
+    public function getExclusiveMinimum(): int|float|null;
 
     /**
      * Sets the exclusive minimum that the property value can reach.
      *
-     * @param int $exclusiveMinimum
+     * @param int|float $exclusiveMinimum
      * @return static The current instance.
      */
-    public function setExclusiveMinimum(int $exclusiveMinimum): static;
+    public function setExclusiveMinimum(int|float $exclusiveMinimum): static;
 
     /**
      * Gets the maximum that the property value can reach.
      *
-     * @return int|null
+     * @return int|float|null
      * @link https://www.learnjsonschema.com/2020-12/validation/maximum/
      */
-    public function getMaximum(): int|null;
+    public function getMaximum(): int|float|null;
 
     /**
      * Sets the maximum that the property value can reach.
      *
-     * @param int $maximum
+     * @param int|float $maximum
      * @return static The current instance.
      */
-    public function setMaximum(int $maximum): static;
+    public function setMaximum(int|float $maximum): static;
 
     /**
      * Gets the minimum that the property value can reach.
      *
-     * @return int|null
+     * @return int|float|null
      * @link https://www.learnjsonschema.com/2020-12/validation/minimum/
      */
-    public function getMinimum(): int|null;
+    public function getMinimum(): int|float|null;
 
     /**
      * Sets the minimum that the property value can reach.
      *
-     * @param int $minimum
+     * @param int|float $minimum
      * @return static The current instance.
      */
-    public function setMinimum(int $minimum): static;
+    public function setMinimum(int|float $minimum): static;
 
     /**
      * Gets the divisor of the value property that results in an integer value.
      *
-     * @return int|null
+     * @return int|float|null
      * @link https://www.learnjsonschema.com/2020-12/validation/multipleof/
      */
-    public function getMultipleOf(): int|null;
+    public function getMultipleOf(): int|float|null;
 
     /**
      * Sets the divisor of the value property that results in an integer value.
      *
-     * @param int $multipleOf
+     * @param int|float $multipleOf
      * @return static The current instance.
      */
-    public function setMultipleOf(int $multipleOf): static;
+    public function setMultipleOf(int|float $multipleOf): static;
 }

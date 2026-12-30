@@ -214,7 +214,8 @@ interface FormRendererInterface
 
     /**
      * Renders the errors of the form as a whole, the ones that do not belong to
-     * any field (see FormInterface::getErrors()).
+     * any field (see FormInterface::getErrors()), and the ones of its hidden
+     * fields, of which nothing is seen.
      *
      * @param FormInterface $form The form to render the errors for.
      * @param array<string, mixed> $options Additional options for the rendering.

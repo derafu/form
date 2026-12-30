@@ -8,9 +8,11 @@
  * again does not repeat the editors. The editors of a row that is removed are
  * destroyed (the event `derafu-form:row-removed`): nothing of them is left in
  * the page. The dialogs of the editor are in the body of the page, out of the
- * form (`dialogsInBody`), so their controls are not sent. Summernote uses the
- * tooltips of Bootstrap, which Bootstrap gives to jQuery on DOMContentLoaded:
- * call it from then on.
+ * form (`dialogsInBody`), so their controls are not sent. The editor of a field
+ * that is disabled (by its own attribute or by a fieldset that contains it, as
+ * the rules of the form do) is disabled too, while the field is. Summernote uses
+ * the tooltips of Bootstrap, which Bootstrap gives to jQuery on
+ * DOMContentLoaded: call it from then on.
  *
  * @param {string} selector - The selector for the HTML editor.
  * @param {object} options - The options for the HTML editor.
@@ -28,6 +30,13 @@ function initHtmlEditor(selector = '.derafu-form-html-editor', options = {}) {
             }
         });
     });
+    new MutationObserver(() => {
+        document.querySelectorAll(selector).forEach(field => {
+            if (htmlEditors.has(field)) {
+                followDisabled(field);
+            }
+        });
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ['disabled'] });
 }
 
 /**
@@ -36,6 +45,28 @@ function initHtmlEditor(selector = '.derafu-form-html-editor', options = {}) {
  * @type {WeakSet<Element>}
  */
 const htmlEditors = new WeakSet();
+
+/**
+ * Whether the editor of each field is disabled.
+ *
+ * @type {WeakMap<Element, boolean>}
+ */
+const disabledEditors = new WeakMap();
+
+/**
+ * Disables or enables the editor of a field as the field is. Only a change is
+ * applied: the editor itself changes the attribute `disabled` of its buttons.
+ *
+ * @param {Element} field - The field.
+ */
+function followDisabled(field) {
+    const disabled = field.matches(':disabled');
+    if (disabledEditors.get(field) === disabled) {
+        return;
+    }
+    disabledEditors.set(field, disabled);
+    $(field).summernote(disabled ? 'disable' : 'enable');
+}
 
 /**
  * Creates the editor of each field of a part of the page that has none.
@@ -67,6 +98,8 @@ function prepareHtmlEditors(root, selector, options) {
 
         // Summernote is a jQuery plugin and requires $ for initialization.
         $(field).summernote({ ...htmlEditorDefaults(field), ...options });
+        disabledEditors.delete(field);
+        followDisabled(field);
     });
 }
 

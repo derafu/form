@@ -1,0 +1,157 @@
+{
+    "meta": {
+        "name": "Checkboxes in rules and collections",
+        "description": "A field of checkboxes inside a group that is enabled only when the box is checked, a field that is shown only when PHP is checked, and a collection whose rows have a field of checkboxes with a search."
+    },
+    "form": {
+        "schema": {
+            "type": "object",
+            "properties": {
+                "active": {
+                    "type": "boolean",
+                    "title": "Active"
+                },
+                "langs": {
+                    "type": "array",
+                    "title": "Languages",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "stack": {
+                    "type": "array",
+                    "title": "Stack",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "notes": {
+                    "type": "string",
+                    "title": "Notes about PHP"
+                },
+                "rows": {
+                    "type": "array",
+                    "title": "Rows",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": {
+                                "type": "string",
+                                "title": "Name"
+                            },
+                            "tags": {
+                                "type": "array",
+                                "title": "Tags",
+                                "items": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+                {
+                    "type": "Control",
+                    "scope": "#/properties/active"
+                },
+                {
+                    "type": "Group",
+                    "label": "Enabled when the box is checked",
+                    "rule": {
+                        "effect": "ENABLE",
+                        "condition": {
+                            "scope": "#/properties/active",
+                            "schema": {
+                                "const": true
+                            }
+                        }
+                    },
+                    "elements": [
+                        {
+                            "type": "Control",
+                            "scope": "#/properties/langs",
+                            "options": {
+                                "choices": {
+                                    "php": "PHP",
+                                    "js": "JavaScript",
+                                    "go": "Go"
+                                },
+                                "search": true,
+                                "select_all": true
+                            }
+                        }
+                    ]
+                },
+                {
+                    "type": "Control",
+                    "scope": "#/properties/stack",
+                    "options": {
+                        "choices": [
+                            {
+                                "label": "Server",
+                                "choices": {
+                                    "php": "PHP",
+                                    "go": "Go"
+                                }
+                            },
+                            {
+                                "label": "Browser",
+                                "choices": {
+                                    "js": "JavaScript"
+                                }
+                            }
+                        ],
+                        "select_all": true
+                    }
+                },
+                {
+                    "type": "Control",
+                    "scope": "#/properties/notes",
+                    "rule": {
+                        "effect": "SHOW",
+                        "condition": {
+                            "scope": "#/properties/stack",
+                            "schema": {
+                                "contains": {
+                                    "const": "php"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "type": "Control",
+                    "scope": "#/properties/rows",
+                    "options": {
+                        "detail": {
+                            "type": "VerticalLayout",
+                            "elements": [
+                                {
+                                    "type": "Control",
+                                    "scope": "#/properties/name"
+                                },
+                                {
+                                    "type": "Control",
+                                    "scope": "#/properties/tags",
+                                    "options": {
+                                        "choices": {
+                                            "red": "Red",
+                                            "green": "Green",
+                                            "blue": "Blue"
+                                        },
+                                        "search": true,
+                                        "select_all": true
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            ]
+        }
+    }
+}

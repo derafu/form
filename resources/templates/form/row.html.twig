@@ -4,12 +4,15 @@
    The widget, label, errors and help variables already contain the rendered HTML for each component.
    The has_errors variable says whether the field has errors to render below the widget: it is the field that says it, not the HTML of its errors (which is never empty, it has a line break even when there is nothing to show). The errors of the items that the widget renders next to each item are not among them.
    The has_help variable says whether the field has a help text: it is the field that says it, not the HTML of its help (which is never empty either).
+   A field of several controls (a group of radios or checkboxes, a collection) is a fieldset whose legend is its label (see label.html.twig).
+   A hidden field is only its input: nothing of it is seen, so its errors are errors of the form as a whole (see FormRenderer::renderGlobalErrors()).
+   The row of a control with a rule is a fieldset that carries it for the script (data-rule): it is disabled while its rule is not active, so that no control of the field is checked nor sent, and hidden too if its rule hides it.
 #}
 
 {# Determine field kind from widget type. #}
 {% set widget_type = field.widget.type %}
 {% set is_checkbox = widget_type == 'checkbox' %}
-{% set is_choice_multiple = widget_type in ['checkboxes', 'radio'] %}
+{% set is_group = widget_type in ['checkboxes', 'radio', 'collection'] %}
 
 {# Buttons rendered inside the input-group (e.g. toggle password, copy). #}
 {% set actions = options.actions|default([]) %}
@@ -44,24 +47,28 @@
     or input_group_append is not null
     or actions is not empty %}
 
-<div class="{{ row_class }}"
-    {% if options.rule is defined and options.rule is not null %}
-        data-rule="{{ options.rule|json_encode }}"
-        data-field="{{ field.property.name }}"
-        {% if options.rule_initially_inactive|default(false) %}data-rule-inactive{% endif %}
-    {% endif %}>
-    {# Special handling for checkboxes and radio buttons #}
-    {% if is_checkbox or is_choice_multiple %}
-        {% if is_choice_multiple %}
-            {# Multiple checkboxes/radios - render the main label first if exists #}
-            {% if label %}
-                <fieldset>
-                    <legend class="col-form-label">{{ label|raw }}</legend>
-                    {{ widget|raw }}
-                </fieldset>
-            {% else %}
+{% set has_rule = options.rule is defined and options.rule is not null %}
+{% if widget_type == 'hidden' %}
+{# A hidden field is only its input (its errors are errors of the form, see form_global_errors). #}
+{% if has_rule %}
+<fieldset data-rule="{{ options.rule|json_encode }}" data-field="{{ field.property.name }}"{% if options.rule_initially_inactive|default(false) %} disabled{% endif %}>{{ widget|raw }}</fieldset>
+{% else %}
+{{ widget|raw }}
+{% endif %}
+{% else %}
+{% if has_rule %}
+<fieldset class="{{ row_class }}" data-rule="{{ options.rule|json_encode }}" data-field="{{ field.property.name }}"{% if options.rule_initially_inactive|default(false) %} disabled{% endif %}>
+{% else %}
+<div class="{{ row_class }}">
+{% endif %}
+    {# Special handling for checkboxes and groups of controls #}
+    {% if is_checkbox or is_group %}
+        {% if is_group %}
+            {# The group of controls, with its label as its legend. #}
+            <fieldset>
+                {{ label|raw }}
                 {{ widget|raw }}
-            {% endif %}
+            </fieldset>
         {% else %}
             {# Single checkbox - use form-check structure #}
             <div class="form-check">
@@ -70,14 +77,14 @@
             </div>
         {% endif %}
 
-        {# Errors for checkboxes #}
+        {# Errors for checkboxes and groups #}
         {% if has_errors %}
             <div class="invalid-feedback d-block">
                 {{ errors|raw }}
             </div>
         {% endif %}
 
-        {# Help text for checkboxes #}
+        {# Help text for checkboxes and groups #}
         {% if has_help %}
             <div class="form-text">
                 {{ help|raw }}
@@ -161,4 +168,5 @@
             </div>
         {% endif %}
     {% endif %}
-</div>
+{% if has_rule %}</fieldset>{% else %}</div>{% endif %}
+{% endif %}

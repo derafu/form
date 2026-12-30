@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Derafu\Form\UiSchema;
 
+use Derafu\Array\ArrayReader;
 use Derafu\Form\Contract\UiSchema\ConditionSchemaInterface;
 
 /**
@@ -207,48 +208,48 @@ final class ConditionSchema implements ConditionSchemaInterface
      */
     public static function fromArray(array $definition): static
     {
-        /** @var array{const?: mixed, enum?: mixed, contains?: mixed, not?: mixed, minimum?: float|int, maximum?: float|int, exclusiveMinimum?: float|int, exclusiveMaximum?: float|int, pattern?: string} $definition */
+        $reader = ArrayReader::fromArray($definition);
         $schema = new static();
 
-        if (array_key_exists('const', $definition)) {
+        if ($reader->hasKey('const')) {
             $schema->hasConst = true;
             $schema->const = $definition['const'];
         }
 
-        if (array_key_exists('enum', $definition)) {
-            $schema->enum = (array) $definition['enum'];
+        if ($reader->hasKey('enum')) {
+            $schema->enum = $reader->requireList('enum');
         }
 
-        if (array_key_exists('contains', $definition) && is_array($definition['contains'])) {
+        if ($reader->hasKey('contains')) {
             /** @var array<string, mixed> $contains */
-            $contains = $definition['contains'];
+            $contains = $reader->requireArray('contains');
             $schema->contains = static::fromArray($contains);
         }
 
-        if (array_key_exists('not', $definition) && is_array($definition['not'])) {
+        if ($reader->hasKey('not')) {
             /** @var array<string, mixed> $not */
-            $not = $definition['not'];
+            $not = $reader->requireArray('not');
             $schema->not = static::fromArray($not);
         }
 
-        if (array_key_exists('minimum', $definition)) {
-            $schema->minimum = $definition['minimum'];
+        if ($reader->hasKey('minimum')) {
+            $schema->minimum = $reader->requireNumber('minimum');
         }
 
-        if (array_key_exists('maximum', $definition)) {
-            $schema->maximum = $definition['maximum'];
+        if ($reader->hasKey('maximum')) {
+            $schema->maximum = $reader->requireNumber('maximum');
         }
 
-        if (array_key_exists('exclusiveMinimum', $definition)) {
-            $schema->exclusiveMinimum = $definition['exclusiveMinimum'];
+        if ($reader->hasKey('exclusiveMinimum')) {
+            $schema->exclusiveMinimum = $reader->requireNumber('exclusiveMinimum');
         }
 
-        if (array_key_exists('exclusiveMaximum', $definition)) {
-            $schema->exclusiveMaximum = $definition['exclusiveMaximum'];
+        if ($reader->hasKey('exclusiveMaximum')) {
+            $schema->exclusiveMaximum = $reader->requireNumber('exclusiveMaximum');
         }
 
-        if (array_key_exists('pattern', $definition)) {
-            $schema->pattern = (string) $definition['pattern'];
+        if ($reader->hasKey('pattern')) {
+            $schema->pattern = $reader->requireString('pattern');
         }
 
         return $schema;

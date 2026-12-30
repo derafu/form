@@ -2,9 +2,10 @@
    This template renders a categorization element (tabs) of Bootstrap 5.
    It supports horizontal tabs (by default) and vertical tabs (stacked).
    The 'categories_rules' variable has the options of the rule of each category, and 'active_index' the category whose
-   tab is open: the first one that is shown. A categorization or a category with a rule carries it for the script
-   (data-rule, in the panel of the category), and it is marked (data-rule-inactive) and, if its rule hides it, hidden
-   when its rule is not active: the tab of a hidden category is hidden too.
+   tab is open: the first one that is shown. A categorization or a category with a rule is a fieldset (the panel of the
+   category) that carries it for the script (data-rule): it is disabled while its rule is not active, so that no
+   control inside it is checked nor sent, and hidden too if its rule hides it: the tab of a hidden category is hidden
+   too.
 #}
 
 {% set categorization_attr = options.categorization_attr|default({}) %}
@@ -12,6 +13,7 @@
 {% set tab_style = options.tab_style|default('horizontal') %}
 {% set vertical_col_width = options.vertical_col_width|default(3) %}
 {% set categories = element.getCategories() %}
+{% set has_rule = options.rule is defined and options.rule is not null %}
 
 {% if categorization_attr.class is defined %}
     {% set categorization_class = categorization_class ~ ' ' ~ categorization_attr.class %}
@@ -20,7 +22,11 @@
     {% set categorization_class = categorization_class ~ ' d-none' %}
 {% endif %}
 
-<div class="{{ categorization_class }}"{% if options.rule is defined and options.rule is not null %} data-rule="{{ options.rule|json_encode }}"{% if options.rule_initially_inactive|default(false) %} data-rule-inactive{% endif %}{% endif %}>
+{% if has_rule %}
+<fieldset class="{{ categorization_class }}" data-rule="{{ options.rule|json_encode }}"{% if options.rule_initially_inactive|default(false) %} disabled{% endif %}>
+{% else %}
+<div class="{{ categorization_class }}">
+{% endif %}
     {% if tab_style == 'vertical' %}
         {# Vertical tabs. #}
         <div class="d-flex align-items-start">
@@ -43,10 +49,18 @@
                     {% set active = i == active_index ? ' show active' : '' %}
                     {% set category_rule = categories_rules[i]|default({}) %}
                     {% set hidden = (category_rule.rule_initially_hidden|default(false)) ? ' d-none' : '' %}
+                    {% set pane_rule = category_rule.rule is defined and category_rule.rule is not null %}
+                    {% if pane_rule %}
+                    <fieldset class="tab-pane fade{{ active }}{{ hidden }}" id="{{ category.getId() }}" role="tabpanel"
+                         aria-labelledby="{{ category.getId() }}-tab" data-rule="{{ category_rule.rule|json_encode }}"{% if category_rule.rule_initially_inactive|default(false) %} disabled{% endif %}>
+                        {{ categories_html[i]|default('')|raw }}
+                    </fieldset>
+                    {% else %}
                     <div class="tab-pane fade{{ active }}{{ hidden }}" id="{{ category.getId() }}" role="tabpanel"
-                         aria-labelledby="{{ category.getId() }}-tab"{% if category_rule.rule is defined and category_rule.rule is not null %} data-rule="{{ category_rule.rule|json_encode }}"{% if category_rule.rule_initially_inactive|default(false) %} data-rule-inactive{% endif %}{% endif %}>
+                         aria-labelledby="{{ category.getId() }}-tab">
                         {{ categories_html[i]|default('')|raw }}
                     </div>
+                    {% endif %}
                 {% endfor %}
             </div>
         </div>
@@ -73,11 +87,19 @@
                 {% set active = i == active_index ? ' show active' : '' %}
                 {% set category_rule = categories_rules[i]|default({}) %}
                 {% set hidden = (category_rule.rule_initially_hidden|default(false)) ? ' d-none' : '' %}
+                {% set pane_rule = category_rule.rule is defined and category_rule.rule is not null %}
+                {% if pane_rule %}
+                <fieldset class="tab-pane fade{{ active }}{{ hidden }}" id="{{ category.getId() }}" role="tabpanel"
+                     aria-labelledby="{{ category.getId() }}-tab" data-rule="{{ category_rule.rule|json_encode }}"{% if category_rule.rule_initially_inactive|default(false) %} disabled{% endif %}>
+                    {{ categories_html[i]|default('')|raw }}
+                </fieldset>
+                {% else %}
                 <div class="tab-pane fade{{ active }}{{ hidden }}" id="{{ category.getId() }}" role="tabpanel"
-                     aria-labelledby="{{ category.getId() }}-tab"{% if category_rule.rule is defined and category_rule.rule is not null %} data-rule="{{ category_rule.rule|json_encode }}"{% if category_rule.rule_initially_inactive|default(false) %} data-rule-inactive{% endif %}{% endif %}>
+                     aria-labelledby="{{ category.getId() }}-tab">
                     {{ categories_html[i]|default('')|raw }}
                 </div>
+                {% endif %}
             {% endfor %}
         </div>
     {% endif %}
-</div>
+{% if has_rule %}</fieldset>{% else %}</div>{% endif %}

@@ -72,9 +72,9 @@ final class HorizontalLayoutRenderer implements ElementRendererInterface
         // passed, and the children do not get them.
         $layoutOptions = array_merge($options, $element->getOptions());
 
-        // The rule of the layout, that applies to the elements inside it.
+        // The rule of the layout: the layout carries it, and it disables (and
+        // hides) the elements inside it while it is not active.
         $ruleOptions = RuleOptions::of($element, $form, $this->ruleEvaluator);
-        $childOptions = RuleOptions::forChildren($options, $ruleOptions);
 
         // The options of each child, by its index (`elements_options`): they are
         // passed to the child, and the size and the class of its column are
@@ -99,7 +99,7 @@ final class HorizontalLayoutRenderer implements ElementRendererInterface
             $elementsHtml[] = $formRenderer->renderElement(
                 $uiElement,
                 $form,
-                array_merge($childOptions, $elementOptions)
+                array_merge($options, $elementOptions)
             );
         }
 

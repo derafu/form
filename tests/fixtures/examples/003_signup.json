@@ -38,6 +38,12 @@
                 "email",
                 "terms_accepted"
             ]
+        },
+        "data": {
+            "name": "Ana Pérez",
+            "username": "anaperez",
+            "email": "ana@example.com",
+            "terms_accepted": true
         }
     }
 }

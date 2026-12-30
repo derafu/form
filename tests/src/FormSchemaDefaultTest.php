@@ -156,6 +156,7 @@ use PHPUnit\Framework\TestCase;
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\Support\RequiredField::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Data\FieldPath::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Schema\SchemaGuesser::class)]
+#[UsesClass(\Derafu\Form\Renderer\Support\RuleOptions::class)]
 final class FormSchemaDefaultTest extends TestCase
 {
     private FormFactory $formFactory;

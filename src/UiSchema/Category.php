@@ -43,13 +43,6 @@ final class Category extends AbstractUiSchemaElement implements CategoryInterfac
     private array $elements;
 
     /**
-     * The rule for the category.
-     *
-     * @var UiSchemaRuleInterface|null
-     */
-    private ?UiSchemaRuleInterface $rule;
-
-    /**
      * Constructor.
      *
      * @param string $label The label text.
@@ -63,11 +56,10 @@ final class Category extends AbstractUiSchemaElement implements CategoryInterfac
         ?UiSchemaRuleInterface $rule = null,
         array $options = [],
     ) {
-        parent::__construct($options ? ['options' => $options] : []);
+        parent::__construct(new UiSchemaElementDefinition(rule: $rule, options: $options));
 
         $this->label = $label;
         $this->elements = $elements;
-        $this->rule = $rule;
     }
 
     /**
@@ -97,14 +89,6 @@ final class Category extends AbstractUiSchemaElement implements CategoryInterfac
     /**
      * {@inheritDoc}
      */
-    public function getRule(): ?UiSchemaRuleInterface
-    {
-        return $this->rule;
-    }
-
-    /**
-     * {@inheritDoc}
-     */
     public function addElement(UiSchemaElementInterface $element): static
     {
         $this->elements[] = $element;
@@ -128,16 +112,9 @@ final class Category extends AbstractUiSchemaElement implements CategoryInterfac
             ),
         ];
 
-        if ($this->rule !== null) {
-            $array['rule'] = $this->rule->toArray();
-        }
 
-        $options = $this->getOptions();
-        if ($options) {
-            $array['options'] = $options;
-        }
-
-        return $array;
+        // The rule and the options, after what is specific to the element.
+        return $array + $this->definition->toArray();
     }
 
     /**
@@ -155,13 +132,8 @@ final class Category extends AbstractUiSchemaElement implements CategoryInterfac
             $elements[] = UiSchemaElementFactory::create($element);
         }
 
-        $rule = $reader->getMap('rule');
+        $element = UiSchemaElementDefinition::fromArray($definition);
 
-        return new static(
-            $reader->require('label', ValueType::string()),
-            $elements,
-            $rule !== null ? UiSchemaRule::fromArray($rule) : null,
-            $reader->getMap('options') ?? [],
-        );
+        return new static($reader->require('label', ValueType::string()), $elements, $element->rule, $element->options);
     }
 }

@@ -1,7 +1,7 @@
 {
     "meta": {
         "name": "Editors",
-        "description": "Different editors using controls.",
+        "description": "Different editors using controls: an HTML editor, a JSON editor, and both in each row of a collection, also in the rows that are added. A collection of objects without properties has the JSON of each object in its row, and an array without items is the JSON of the whole array.",
         "tags": [
             "withSchema",
             "withOutUiSchema",
@@ -17,6 +17,34 @@
                 },
                 "json_editor": {
                     "type": "object"
+                },
+                "sections": {
+                    "type": "array",
+                    "title": "Sections",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "body": {
+                                "type": "string",
+                                "title": "Body"
+                            },
+                            "settings": {
+                                "type": "object",
+                                "title": "Settings"
+                            }
+                        }
+                    }
+                },
+                "attributes": {
+                    "type": "array",
+                    "title": "Attributes",
+                    "items": {
+                        "type": "object"
+                    }
+                },
+                "values": {
+                    "type": "array",
+                    "title": "Values"
                 }
             }
         },
@@ -50,6 +78,47 @@
                             }
                         }
                     ]
+                },
+                {
+                    "type": "Category",
+                    "label": "In a collection",
+                    "elements": [
+                        {
+                            "type": "Control",
+                            "scope": "#/properties/sections",
+                            "options": {
+                                "detail": {
+                                    "type": "VerticalLayout",
+                                    "elements": [
+                                        {
+                                            "type": "Control",
+                                            "scope": "#/properties/body",
+                                            "options": {
+                                                "multi": true,
+                                                "widget_class": "derafu-form-html-editor"
+                                            }
+                                        },
+                                        {
+                                            "type": "Control",
+                                            "scope": "#/properties/settings",
+                                            "options": {
+                                                "multi": true,
+                                                "widget_class": "derafu-form-json-editor"
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            "type": "Control",
+                            "scope": "#/properties/attributes"
+                        },
+                        {
+                            "type": "Control",
+                            "scope": "#/properties/values"
+                        }
+                    ]
                 }
             ]
         },
@@ -59,7 +128,27 @@
                 "name": "John Doe",
                 "age": 30,
                 "email": "john.doe@example.com"
-            }
+            },
+            "sections": [
+                {
+                    "body": "<p>The first section.</p>",
+                    "settings": {
+                        "visible": true
+                    }
+                }
+            ],
+            "attributes": [
+                {
+                    "color": "red"
+                }
+            ],
+            "values": [
+                "x",
+                {
+                    "a": 1
+                },
+                3
+            ]
         }
     }
 }

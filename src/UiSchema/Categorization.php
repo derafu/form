@@ -17,6 +17,7 @@ use Derafu\Form\Abstract\AbstractUiSchemaElement;
 use Derafu\Form\Contract\UiSchema\CategorizationInterface;
 use Derafu\Form\Contract\UiSchema\CategoryInterface;
 use Derafu\Form\Contract\UiSchema\UiSchemaElementInterface;
+use Derafu\Form\Contract\UiSchema\UiSchemaRuleInterface;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException as InvalidArgumentException;
 use Derafu\Value\ValueType;
 
@@ -38,11 +39,12 @@ final class Categorization extends AbstractUiSchemaElement implements Categoriza
      * Constructor.
      *
      * @param array<CategoryInterface> $categories The categories of the categorization.
+     * @param UiSchemaRuleInterface|null $rule The rule of the categorization.
      * @param array<string, mixed> $options The options of the categorization.
      */
-    public function __construct(array $categories = [], array $options = [])
+    public function __construct(array $categories = [], ?UiSchemaRuleInterface $rule = null, array $options = [])
     {
-        parent::__construct($options ? ['options' => $options] : []);
+        parent::__construct(new UiSchemaElementDefinition(rule: $rule, options: $options));
 
         $this->categories = $categories;
     }
@@ -110,12 +112,8 @@ final class Categorization extends AbstractUiSchemaElement implements Categoriza
             ),
         ];
 
-        $options = $this->getOptions();
-        if ($options) {
-            $array['options'] = $options;
-        }
-
-        return $array;
+        // The rule and the options, after what is specific to the element.
+        return $array + $this->definition->toArray();
     }
 
     /**
@@ -133,6 +131,8 @@ final class Categorization extends AbstractUiSchemaElement implements Categoriza
             $categories[] = Category::fromArray($categoryDefinition);
         }
 
-        return new static($categories, $reader->getMap('options') ?? []);
+        $element = UiSchemaElementDefinition::fromArray($definition);
+
+        return new static($categories, $element->rule, $element->options);
     }
 }

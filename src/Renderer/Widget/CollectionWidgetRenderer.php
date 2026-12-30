@@ -393,10 +393,13 @@ final class CollectionWidgetRenderer implements WidgetRendererInterface
 
     /**
      * Whether the items are objects, each one drawn with its values. An
-     * array without `items` has rows of objects too.
+     * array without `items` has rows of objects too. An object without
+     * properties has no values to draw: it is the only value of its row, a
+     * text with its JSON, as an object without properties is in a field.
      */
     private function hasObjectRows(?PropertySchemaInterface $itemsSchema): bool
     {
-        return $itemsSchema === null || $itemsSchema instanceof ObjectSchemaInterface;
+        return $itemsSchema === null
+            || ($itemsSchema instanceof ObjectSchemaInterface && $itemsSchema->getProperties() !== []);
     }
 }

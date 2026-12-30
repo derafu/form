@@ -1,6 +1,24 @@
 // chips-input.js - The widget of a field of chips.
 
 /**
+ * Whether the events are already listened to.
+ */
+let listening = false;
+
+/**
+ * The input where the texts of a field of chips are written, if the target of
+ * an event is one.
+ *
+ * @param {EventTarget} target - The target of the event.
+ * @returns {HTMLInputElement|null}
+ */
+function chipsInputOf(target) {
+    return target instanceof HTMLInputElement && target.matches('.derafu-form-chips-input')
+        ? target
+        : null;
+}
+
+/**
  * Turns what is written in the input of a field of chips into chips.
  *
  * A chip is added with Enter or with a comma, and when the text is pasted each
@@ -10,23 +28,28 @@
  * in the empty input removes the last chip.
  *
  * Each chip has a hidden input (`name[]`), as the server draws it.
+ *
+ * The events are listened to in the document, so a field of chips that is added
+ * to the page later (the row that is added to a collection) works too.
  */
 export const ChipsInput = {
     /**
-     * Initializes the fields of chips of the page.
+     * Listens to the events of the fields of chips, once, and updates the state
+     * of the fields that are in the page.
      *
-     * @param {ParentNode} root - Where to look for the fields.
+     * @param {ParentNode} root - Where to look for the fields to update.
      */
     init(root = document) {
-        root.querySelectorAll('.derafu-form-chips-widget').forEach(widget => {
-            if (widget.dataset.chipsInput === 'ready') {
-                return;
-            }
-            widget.dataset.chipsInput = 'ready';
+        if (!listening) {
+            listening = true;
 
-            const input = widget.querySelector('.derafu-form-chips-input');
+            document.addEventListener('keydown', event => {
+                const input = chipsInputOf(event.target);
+                if (input === null) {
+                    return;
+                }
+                const widget = input.closest('.derafu-form-chips-widget');
 
-            input.addEventListener('keydown', event => {
                 if (event.key === 'Enter' || event.key === ',') {
                     event.preventDefault();
                     ChipsInput.add(widget, input.value);
@@ -40,21 +63,33 @@ export const ChipsInput = {
                 }
             });
 
-            input.addEventListener('paste', event => {
+            document.addEventListener('paste', event => {
+                const input = chipsInputOf(event.target);
+                if (input === null) {
+                    return;
+                }
                 const text = (event.clipboardData || window.clipboardData).getData('text');
                 if (/[,\n]/.test(text)) {
                     event.preventDefault();
+                    const widget = input.closest('.derafu-form-chips-widget');
                     text.split(/[,\n]/).forEach(part => ChipsInput.add(widget, part));
                 }
             });
 
-            input.form?.addEventListener('submit', () => {
-                ChipsInput.add(widget, input.value);
-                input.value = '';
-            });
+            // In the capture, so the chips are in the form before the listeners
+            // of the form itself see the submission.
+            document.addEventListener('submit', event => {
+                Array.from(event.target.elements).forEach(element => {
+                    const input = chipsInputOf(element);
+                    if (input !== null) {
+                        ChipsInput.add(input.closest('.derafu-form-chips-widget'), input.value);
+                        input.value = '';
+                    }
+                });
+            }, true);
+        }
 
-            ChipsInput.update(widget);
-        });
+        root.querySelectorAll('.derafu-form-chips-widget').forEach(widget => ChipsInput.update(widget));
     },
 
     /**

@@ -14,10 +14,12 @@ namespace Derafu\Form\Renderer\Element;
 
 use Derafu\Array\ArrayReader;
 use Derafu\Form\Contract\FormInterface;
+use Derafu\Form\Contract\Processor\UiSchemaRuleEvaluatorInterface;
 use Derafu\Form\Contract\Renderer\ElementRendererInterface;
 use Derafu\Form\Contract\UiSchema\GroupInterface;
 use Derafu\Form\Contract\UiSchema\UiSchemaElementInterface;
 use Derafu\Form\Renderer\FormRenderer;
+use Derafu\Form\Renderer\Support\RuleOptions;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException as InvalidArgumentException;
 use Derafu\Value\ValueType;
 
@@ -26,6 +28,16 @@ use Derafu\Value\ValueType;
  */
 final class GroupRenderer implements ElementRendererInterface
 {
+    /**
+     * @param UiSchemaRuleEvaluatorInterface|null $ruleEvaluator The evaluator
+     * of the rules, to draw the group as its rule says (and the controls that it
+     * contains). Without it the rule is not drawn.
+     */
+    public function __construct(
+        private readonly ?UiSchemaRuleEvaluatorInterface $ruleEvaluator = null,
+    ) {
+    }
+
     /**
      * {@inheritDoc}
      *
@@ -61,13 +73,17 @@ final class GroupRenderer implements ElementRendererInterface
         $groupOptions = array_merge($options, $element->getOptions());
         $elementsOptions = ArrayReader::fromArray($groupOptions)->getListOf('elements_options', ValueType::map()) ?? [];
 
+        // The rule of the group, that applies to the elements inside it.
+        $ruleOptions = RuleOptions::of($element, $form, $this->ruleEvaluator);
+        $childOptions = RuleOptions::forChildren($options, $ruleOptions);
+
         foreach ($childElements as $elementIndex => $childElement) {
             // Check if there are element-specific options.
-            $elementOptions = $options;
+            $elementOptions = $childOptions;
 
             // Get options for this element if available (using its index).
             if (isset($elementsOptions[$elementIndex])) {
-                $elementOptions = array_merge($options, $elementsOptions[$elementIndex]);
+                $elementOptions = array_merge($childOptions, $elementsOptions[$elementIndex]);
             }
 
             $elementsHTML[] = $formRenderer->renderElement(
@@ -81,7 +97,7 @@ final class GroupRenderer implements ElementRendererInterface
         $context = [
             'element' => $element,
             'form' => $form,
-            'options' => $groupOptions,
+            'options' => array_merge($groupOptions, $ruleOptions),
             'elements_html' => $elementsHTML,
         ];
 

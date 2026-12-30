@@ -77,6 +77,11 @@ use Twig\Error\RuntimeError;
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\Support\RequiredField::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Options\FormAttributes::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Schema\SchemaGuesser::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\CategorizationRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\GroupRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\HorizontalLayoutRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Support\RuleOptions::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\LabelRenderer::class)]
 final class WidgetValueRenderingTest extends TestCase
 {
     /**

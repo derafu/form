@@ -29,8 +29,9 @@ final class ElementRendererProvider implements ElementRendererProviderInterface
 {
     /**
      * @param UiSchemaRuleEvaluatorInterface|null $ruleEvaluator Optional
-     * evaluator forwarded to ControlRenderer for initial render-state
-     * computation. When null, rule evaluation is skipped (backwards compatible).
+     * evaluator forwarded to the renderers of the controls, the layouts, the
+     * groups and the categorizations to draw the initial state of their rules.
+     * When null, rule evaluation is skipped.
      * @param InputActionResolver|null $actionResolver Optional resolver
      * forwarded to ControlRenderer for the `options.actions` input-group
      * buttons. When null, ControlRenderer creates its own default instance
@@ -49,11 +50,11 @@ final class ElementRendererProvider implements ElementRendererProviderInterface
     {
         return [
             'Control' => new ControlRenderer($this->ruleEvaluator, $this->actionResolver),
-            'Categorization' => new CategorizationRenderer(),
-            'Group' => new GroupRenderer(),
-            'HorizontalLayout' => new HorizontalLayoutRenderer(),
-            'Label' => new LabelRenderer(),
-            'VerticalLayout' => new VerticalLayoutRenderer(),
+            'Categorization' => new CategorizationRenderer($this->ruleEvaluator),
+            'Group' => new GroupRenderer($this->ruleEvaluator),
+            'HorizontalLayout' => new HorizontalLayoutRenderer($this->ruleEvaluator),
+            'Label' => new LabelRenderer($this->ruleEvaluator),
+            'VerticalLayout' => new VerticalLayoutRenderer($this->ruleEvaluator),
         ];
     }
 }

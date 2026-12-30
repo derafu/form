@@ -16,6 +16,7 @@ use Derafu\Array\ArrayReader;
 use Derafu\Form\Abstract\AbstractUiSchemaElement;
 use Derafu\Form\Contract\UiSchema\GroupInterface;
 use Derafu\Form\Contract\UiSchema\UiSchemaElementInterface;
+use Derafu\Form\Contract\UiSchema\UiSchemaRuleInterface;
 use Derafu\Form\Factory\UiSchemaElementFactory;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException as InvalidArgumentException;
 use Derafu\Value\ValueType;
@@ -46,11 +47,16 @@ final class Group extends AbstractUiSchemaElement implements GroupInterface
      *
      * @param string $label The label text.
      * @param array<UiSchemaElementInterface> $elements The elements of the group.
+     * @param UiSchemaRuleInterface|null $rule The rule of the group.
      * @param array<string, mixed> $options The options of the group.
      */
-    public function __construct(string $label, array $elements = [], array $options = [])
-    {
-        parent::__construct($options ? ['options' => $options] : []);
+    public function __construct(
+        string $label,
+        array $elements = [],
+        ?UiSchemaRuleInterface $rule = null,
+        array $options = [],
+    ) {
+        parent::__construct(new UiSchemaElementDefinition(rule: $rule, options: $options));
 
         $this->label = $label;
         $this->elements = $elements;
@@ -106,12 +112,8 @@ final class Group extends AbstractUiSchemaElement implements GroupInterface
             ),
         ];
 
-        $options = $this->getOptions();
-        if ($options) {
-            $array['options'] = $options;
-        }
-
-        return $array;
+        // The rule and the options, after what is specific to the element.
+        return $array + $this->definition->toArray();
     }
 
     /**
@@ -129,6 +131,8 @@ final class Group extends AbstractUiSchemaElement implements GroupInterface
             $elements[] = UiSchemaElementFactory::create($element);
         }
 
-        return new static($reader->require('label', ValueType::string()), $elements, $reader->getMap('options') ?? []);
+        $element = UiSchemaElementDefinition::fromArray($definition);
+
+        return new static($reader->require('label', ValueType::string()), $elements, $element->rule, $element->options);
     }
 }

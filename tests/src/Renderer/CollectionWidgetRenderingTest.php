@@ -55,6 +55,7 @@ use Twig\Error\RuntimeError;
 #[UsesClass(\Derafu\Form\Renderer\FormTemplatePathProvider::class)]
 #[UsesClass(\Derafu\Form\Renderer\FormTwigExtension::class)]
 #[UsesClass(\Derafu\Form\Renderer\Support\InputActionResolver::class)]
+#[UsesClass(\Derafu\Form\Renderer\Support\NumericLimits::class)]
 #[UsesClass(\Derafu\Form\Renderer\Support\RequiredField::class)]
 #[UsesClass(\Derafu\Form\Renderer\WidgetRendererProvider::class)]
 #[UsesClass(\Derafu\Form\Renderer\WidgetRendererRegistry::class)]
@@ -70,6 +71,11 @@ use Twig\Error\RuntimeError;
 #[UsesClass(\Derafu\Form\UiSchema\VerticalLayout::class)]
 #[UsesClass(\Derafu\Form\Widget\Widget::class)]
 #[UsesClass(\Derafu\Form\Widget\WidgetFactory::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\CategorizationRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\GroupRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\HorizontalLayoutRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Support\RuleOptions::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\LabelRenderer::class)]
 final class CollectionWidgetRenderingTest extends TestCase
 {
     private const ITEMS = [
@@ -220,13 +226,44 @@ final class CollectionWidgetRenderingTest extends TestCase
     }
 
     #[Test]
-    public function shouldDrawACollectionOfAnArrayThatHasNoItems(): void
+    public function shouldDrawAnItemThatIsAnObjectWithoutPropertiesAsATextWithItsJson(): void
     {
-        $html = $this->html([]);
+        $html = $this->html(['items' => ['type' => 'object']], [], ['lines' => [['a' => 1], ['b' => [2]]]]);
 
-        $this->assertStringContainsString('data-collection="lines"', $html);
-        $this->assertStringContainsString('data-count="0"', $html);
-        $this->assertStringNotContainsString('<div class="row g-2 mb-1">', $html);
+        $this->assertMatchesRegularExpression('~<input type="text"[^>]*name="lines\[0\]"[^>]*value="\{"a":1\}"~', $html);
+        $this->assertMatchesRegularExpression('~<input type="text"[^>]*name="lines\[1\]"[^>]*value="\{"b":\[2\]\}"~', $html);
+        $this->assertMatchesRegularExpression('~<input type="text"[^>]*name="lines\[__INDEX__\]"~', $html);
+    }
+
+    #[Test]
+    public function shouldKeepTheTextOfAnItemThatIsAnObjectWithoutPropertiesThatIsNotJson(): void
+    {
+        $html = $this->html(['items' => ['type' => 'object']], [], ['lines' => ['{"a":']]);
+
+        $this->assertMatchesRegularExpression('~<input type="text"[^>]*name="lines\[0\]"[^>]*value="\{"a":"~', $html);
+    }
+
+    #[Test]
+    public function shouldDrawAPropertyOfARowThatIsAnArrayWithoutItemsAsATextWithItsJson(): void
+    {
+        $html = $this->html(
+            ['items' => ['type' => 'object', 'properties' => ['list' => ['type' => 'array']]]],
+            [],
+            ['lines' => [['list' => ['x', ['a' => 1]]]]]
+        );
+
+        $this->assertMatchesRegularExpression('~<input type="text"[^>]*name="lines\[0\]\[list\]"[^>]*value="\["x",\{"a":1\}\]"~', $html);
+        $this->assertSame(1, substr_count($html, 'data-collection='));
+    }
+
+    #[Test]
+    public function shouldDrawAnItemThatIsAnArrayWithoutItemsAsATextWithItsJson(): void
+    {
+        $html = $this->html(['items' => ['type' => 'array']], [], ['lines' => [['x'], [1, 2]]]);
+
+        $this->assertMatchesRegularExpression('~<input type="text"[^>]*name="lines\[0\]"[^>]*value="\["x"\]"~', $html);
+        $this->assertMatchesRegularExpression('~<input type="text"[^>]*name="lines\[1\]"[^>]*value="\[1,2\]"~', $html);
+        $this->assertMatchesRegularExpression('~<input type="text"[^>]*name="lines\[__INDEX__\]"~', $html);
     }
 
     #[Test]

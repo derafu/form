@@ -16,6 +16,7 @@ use Derafu\Array\ArrayReader;
 use Derafu\Form\Abstract\AbstractUiSchemaElement;
 use Derafu\Form\Contract\UiSchema\HorizontalLayoutInterface;
 use Derafu\Form\Contract\UiSchema\UiSchemaElementInterface;
+use Derafu\Form\Contract\UiSchema\UiSchemaRuleInterface;
 use Derafu\Form\Factory\UiSchemaElementFactory;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException as InvalidArgumentException;
 use Derafu\Value\ValueType;
@@ -38,11 +39,12 @@ final class HorizontalLayout extends AbstractUiSchemaElement implements Horizont
      * Constructor.
      *
      * @param array<UiSchemaElementInterface> $elements
+     * @param UiSchemaRuleInterface|null $rule The rule of the layout.
      * @param array<string, mixed> $options The options of the layout.
      */
-    public function __construct(array $elements = [], array $options = [])
+    public function __construct(array $elements = [], ?UiSchemaRuleInterface $rule = null, array $options = [])
     {
-        parent::__construct($options ? ['options' => $options] : []);
+        parent::__construct(new UiSchemaElementDefinition(rule: $rule, options: $options));
 
         $this->elements = $elements;
     }
@@ -88,12 +90,8 @@ final class HorizontalLayout extends AbstractUiSchemaElement implements Horizont
             ),
         ];
 
-        $options = $this->getOptions();
-        if ($options) {
-            $array['options'] = $options;
-        }
-
-        return $array;
+        // The rule and the options, after what is specific to the element.
+        return $array + $this->definition->toArray();
     }
 
     /**
@@ -111,6 +109,8 @@ final class HorizontalLayout extends AbstractUiSchemaElement implements Horizont
             $elements[] = UiSchemaElementFactory::create($element);
         }
 
-        return new static($elements, $reader->getMap('options') ?? []);
+        $element = UiSchemaElementDefinition::fromArray($definition);
+
+        return new static($elements, $element->rule, $element->options);
     }
 }

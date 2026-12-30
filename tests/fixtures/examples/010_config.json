@@ -8,7 +8,15 @@
             "conditionalCategories",
             "conditionalFields",
             "nullableFields"
-        ]
+        ],
+        "submitted": {
+            "reason": "The certificate file is an input of a file, and an input of a file can not have a value of its own (HTML): sent without changes, it is missing.",
+            "errors": {
+                "digitalSignature.certificateFile": [
+                    "Field is required."
+                ]
+            }
+        }
     },
     "form": {
         "schema": {
@@ -983,20 +991,20 @@
         },
         "data": {
             "companyProfile": {
-                "legalName": "",
+                "legalName": "Comercial Ejemplo SpA",
                 "commercialName": "",
-                "taxIdentifier": "",
-                "fiscalRegime": "",
+                "taxIdentifier": "76192083-9",
+                "fiscalRegime": "General",
                 "address": {
-                    "street": "",
-                    "number": "",
-                    "city": "",
+                    "street": "Av. Providencia",
+                    "number": "1234",
+                    "city": "Santiago",
                     "state": "",
                     "postalCode": "",
-                    "country": ""
+                    "country": "Chile"
                 },
                 "contact": {
-                    "email": null,
+                    "email": "contacto@example.com",
                     "phone": "",
                     "website": null
                 },
@@ -1005,11 +1013,9 @@
             "digitalSignature": {
                 "certificateType": "testing",
                 "certificateFile": "",
-                "privateKeyFile": "",
-                "privateKeyPassword": "",
-                "certificateExpiration": null,
                 "enableNotifications": true,
-                "notificationThreshold": 30
+                "notificationThreshold": 30,
+                "certificatePassword": "example-certificate-password"
             },
             "documentTypes": {
                 "enabledDocuments": [

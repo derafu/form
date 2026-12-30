@@ -67,6 +67,11 @@ use Twig\Markup;
 #[UsesClass(\Derafu\Form\UiSchema\VerticalLayout::class)]
 #[UsesClass(\Derafu\Form\Widget\Widget::class)]
 #[UsesClass(\Derafu\Form\Widget\WidgetFactory::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\CategorizationRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\GroupRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\HorizontalLayoutRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Support\RuleOptions::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\LabelRenderer::class)]
 final class FormTwigExtensionTest extends TestCase
 {
     private Form $form;

@@ -8,6 +8,8 @@ node_modules/
 public/static/
 npm-debug.log*
 package-lock.json
+test-results/
+playwright-report/
 .sharp-cache.json
 
 # Cache files and temporary directories.
@@ -56,6 +58,7 @@ build/
 # Other common files and directories to ignore.
 .sass-cache/
 .tmp/
+tmp/
 .htaccess
 *.bak
 *.cache

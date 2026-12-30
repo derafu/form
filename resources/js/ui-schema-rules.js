@@ -9,22 +9,28 @@
  *   import { UiSchemaRules } from './ui-schema-rules.js';
  *   document.addEventListener('DOMContentLoaded', () => UiSchemaRules.init());
  *
- * The PHP renderer already applies the initial state (d-none / disabled) so
- * this module only needs to wire up change listeners and re-evaluate on every
- * user interaction.
+ * The PHP renderer already applies the initial state (d-none / disabled /
+ * data-rule-inactive) so this module only needs to wire up change listeners
+ * and re-evaluate on every user interaction.
  *
- * HTML contract (emitted by row.html.twig when a control has a rule):
+ * HTML contract: any element with a rule carries it (the row of a control, a
+ * layout, a group, a categorization, the panel of a category), and it is
+ * marked with data-rule-inactive while its rule is not active:
  *
  *   <div class="mb-3 [d-none]"
  *        data-rule='{"effect":"SHOW","condition":{"scope":"#/properties/x","schema":{"const":"y"}}}'
- *        data-field="fieldName">
+ *        [data-rule-inactive]>
  *     ...
  *   </div>
+ *
+ * A control is disabled while any element that contains it is marked, so the
+ * rule of an inner element never enables a control that the rule of an outer
+ * one disables.
  */
 export const UiSchemaRules = {
 
     /**
-     * Initialises rule handling for all [data-rule] rows inside `scope`.
+     * Initialises rule handling for all [data-rule] elements inside `scope`.
      *
      * @param {Document|Element} scope Root element to search within (defaults
      *   to the full document).
@@ -90,41 +96,69 @@ export const UiSchemaRules = {
 
     /**
      * Evaluates the rule against the form's current values and applies the
-     * appropriate effect to the row.
+     * appropriate effect to the element.
      *
-     * SHOW / HIDE → toggle Bootstrap's d-none class + disable/enable all
-     *               form controls inside the row (so hidden fields are not
-     *               submitted, consistent with server-side skip behaviour).
-     * ENABLE / DISABLE → only toggle disabled on the form controls (the row
-     *                    stays visible).
+     * The element is marked with data-rule-inactive while its rule is not
+     * active (SHOW / ENABLE with the condition not met, HIDE / DISABLE with it
+     * met), and the form controls inside it are disabled while any element
+     * that contains them is marked, so they are not submitted, consistent with
+     * the server-side skip behaviour.
      *
-     * @param {Element} row  Row element.
-     * @param {Object}  rule Parsed rule object.
-     * @param {Element} form Closest <form> element.
+     * SHOW / HIDE → also toggle Bootstrap's d-none class (and the tab of the
+     *               panel of a category).
+     * ENABLE / DISABLE → only affect interactivity, never visibility.
+     *
+     * @param {Element} element Element that carries the rule.
+     * @param {Object}  rule    Parsed rule object.
+     * @param {Element} form    Closest <form> element.
      */
-    applyRule(row, rule, form) {
+    applyRule(element, rule, form) {
         const conditionMet = this.evaluateCondition(rule.condition, form);
         const effect = rule.effect;
+        const active = (effect === 'SHOW' || effect === 'ENABLE') ? conditionMet : !conditionMet;
 
-        const shouldHide =
-            (effect === 'SHOW' && !conditionMet) ||
-            (effect === 'HIDE' && conditionMet);
-
-        const shouldDisable =
-            (effect === 'ENABLE' && !conditionMet) ||
-            (effect === 'DISABLE' && conditionMet);
+        element.toggleAttribute('data-rule-inactive', !active);
 
         if (effect === 'SHOW' || effect === 'HIDE') {
-            row.classList.toggle('d-none', shouldHide);
-            // Disable controls inside a hidden row so they are not submitted.
-            row.querySelectorAll('input, select, textarea').forEach(el => {
-                el.disabled = shouldHide;
-            });
-        } else {
-            // ENABLE / DISABLE: only affect interactivity, never visibility.
-            row.querySelectorAll('input, select, textarea').forEach(el => {
-                el.disabled = shouldDisable;
-            });
+            element.classList.toggle('d-none', !active);
+            this.applyToTab(element, form, !active);
+        }
+
+        element.querySelectorAll('input, select, textarea').forEach(el => {
+            el.disabled = el.closest('[data-rule-inactive]') !== null;
+        });
+    },
+
+    /**
+     * Hides or shows the tab of the panel of a category, and opens the first
+     * tab that is shown when the one that is open is hidden (or when none is
+     * open because all of them were hidden).
+     *
+     * @param {Element} pane   Element that carries the rule.
+     * @param {Element} form   Closest <form> element.
+     * @param {boolean} hidden Whether the panel is hidden.
+     */
+    applyToTab(pane, form, hidden) {
+        if (!pane.classList.contains('tab-pane') || !pane.id) {
+            return;
+        }
+
+        const button = form.querySelector(`[data-bs-target="#${CSS.escape(pane.id)}"]`);
+        if (!button) {
+            return;
+        }
+
+        const tab = (item) => item.closest('.nav-item') ?? item;
+        tab(button).classList.toggle('d-none', hidden);
+
+        const tablist = button.closest('[role="tablist"]');
+        if (!tablist) {
+            return;
+        }
+        const shown = [...tablist.querySelectorAll('[data-bs-target]')]
+            .filter(item => !tab(item).classList.contains('d-none'));
+        if (shown.length > 0 && !shown.some(item => item.classList.contains('active'))) {
+            shown[0].click();
         }
     },
 
@@ -230,7 +264,8 @@ export const UiSchemaRules = {
      *
      * @param {string}  fieldName The field name (without [] suffix).
      * @param {Element} form      The <form> element to search within.
-     * @returns {string|string[]|null}
+     * @returns {string|string[]|boolean|null} A single checkbox (a boolean
+     *   field) is `true` or `false`, as the server reads it.
      */
     getFieldValue(fieldName, form) {
         // Checkbox groups use name="field[]".
@@ -246,7 +281,7 @@ export const UiSchemaRules = {
             `input[type="checkbox"][name="${fieldName}"]`
         );
         if (singleCheckbox) {
-            return singleCheckbox.checked ? (singleCheckbox.value || 'true') : '';
+            return singleCheckbox.checked;
         }
 
         // Radio group — return the checked option's value.

@@ -73,6 +73,11 @@ use Twig\Error\RuntimeError;
 #[UsesClass(UiSchemaElementDefinition::class)]
 #[UsesClass(FormDefinition::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\Support\RequiredField::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\CategorizationRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\GroupRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\HorizontalLayoutRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Support\RuleOptions::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\LabelRenderer::class)]
 final class FormCsrfRenderingTest extends TestCase
 {
     private InMemoryCsrfTokenManager $manager;

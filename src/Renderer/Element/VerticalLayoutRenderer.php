@@ -13,10 +13,12 @@ declare(strict_types=1);
 namespace Derafu\Form\Renderer\Element;
 
 use Derafu\Form\Contract\FormInterface;
+use Derafu\Form\Contract\Processor\UiSchemaRuleEvaluatorInterface;
 use Derafu\Form\Contract\Renderer\ElementRendererInterface;
 use Derafu\Form\Contract\Renderer\FormRendererInterface;
 use Derafu\Form\Contract\UiSchema\UiSchemaElementInterface;
 use Derafu\Form\Contract\UiSchema\VerticalLayoutInterface;
+use Derafu\Form\Renderer\Support\RuleOptions;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException as InvalidArgumentException;
 
 /**
@@ -24,6 +26,16 @@ use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException as I
  */
 final class VerticalLayoutRenderer implements ElementRendererInterface
 {
+    /**
+     * @param UiSchemaRuleEvaluatorInterface|null $ruleEvaluator The evaluator
+     * of the rules, to draw the layout as its rule says (and the controls that it
+     * contains). Without it the rule is not drawn.
+     */
+    public function __construct(
+        private readonly ?UiSchemaRuleEvaluatorInterface $ruleEvaluator = null,
+    ) {
+    }
+
     /**
      * {@inheritDoc}
      *
@@ -51,16 +63,19 @@ final class VerticalLayoutRenderer implements ElementRendererInterface
             );
         }
 
+        // The rule of the layout, that applies to the elements inside it.
+        $ruleOptions = RuleOptions::of($element, $form, $this->ruleEvaluator);
+
         // Prepare context for template.
         $context = [
             'element' => $element,
             'form' => $form,
-            'options' => array_merge($options, $element->getOptions()),
+            'options' => array_merge($options, $element->getOptions(), $ruleOptions),
             // Render child elements.
             'elements_html' => $formRenderer->renderElements(
                 $element->getElements(),
                 $form,
-                $options
+                RuleOptions::forChildren($options, $ruleOptions)
             ),
         ];
 

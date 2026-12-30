@@ -212,19 +212,38 @@ final class FormRulesResolver implements FormRulesResolverInterface
      * @param bool $required Whether the object that has the value requires it.
      * @param array<string, array<string, mixed>> $explicitRules The rules of the
      * form's 'rules' section, by path.
+     * @param bool $isProperty Whether the value is a property of an object
+     * (`tags.*.tag`), not an item (`tags.*`).
      * @return array<string, RuleSet> The rules, by path.
      */
     private function resolveNodeToRules(
         PropertySchemaInterface $schema,
         string $path,
         bool $required,
-        array $explicitRules
+        array $explicitRules,
+        bool $isProperty = false
     ): array {
+        // A property of an object that is an item is drawn in its row as a
+        // field is (an object is a text with its JSON), and is read as one.
+        // An item is drawn as a row with its values; an item whose schema does
+        // not describe its values (an object without properties, an array
+        // without items) has none, and its row is a text with its JSON (see
+        // CollectionWidgetRenderer and WidgetFactory).
+        $derived = $this->deriveRules($schema);
+        if (
+            $isProperty
+            || ($schema instanceof ObjectSchemaInterface && $schema->getProperties() === [])
+            || ($schema instanceof ArraySchemaInterface && $schema->getItems() === null)
+        ) {
+            $derived = new RuleSet(
+                $derived->cast,
+                array_merge($this->derivesFieldTransformRules($schema), $derived->transform),
+                $derived->sanitize,
+                $derived->validate
+            );
+        }
         $rules = [$path => $this->withRequired(
-            $this->mergeAdditionalRules(
-                $this->deriveRules($schema),
-                RuleSet::fromArray($explicitRules[$path] ?? [])
-            ),
+            $this->mergeAdditionalRules($derived, RuleSet::fromArray($explicitRules[$path] ?? [])),
             $required
         )];
 
@@ -236,7 +255,8 @@ final class FormRulesResolver implements FormRulesResolverInterface
                     $property,
                     $path . '.' . $name,
                     in_array($name, $schema->getRequired(), true),
-                    $explicitRules
+                    $explicitRules,
+                    true
                 );
             }
         }
@@ -281,8 +301,7 @@ final class FormRulesResolver implements FormRulesResolverInterface
             cast: $rules->cast,
             transform: array_merge(
                 $this->derivesFieldTransformRules($property),
-                $rules->transform,
-                $this->derivesControlTransformRules($control)
+                $rules->transform
             ),
             sanitize: $sanitize,
             validate: array_values(array_unique(array_merge(
@@ -674,29 +693,21 @@ final class FormRulesResolver implements FormRulesResolverInterface
     // =========================================================================
 
     /**
-     * The transforms of a field that come from its schema as a field.
+     * The transforms of a field, or of a value of an item, that come from its
+     * schema as something that the form draws.
      *
      * @param PropertySchemaInterface $property The schema of the field.
      * @return list<string>
      */
     private function derivesFieldTransformRules(PropertySchemaInterface $property): array
     {
-        // A field that is an array or an object and is drawn as text (the
-        // input of a value that has no widget of its own, the JSON editor)
-        // has its value written as JSON (see InputWidgetRenderer): it comes
-        // back as JSON, and it is read as JSON.
+        // A field or a value of an item that is an array or an object and is
+        // drawn as text (the input of a value that has no widget of its own,
+        // the JSON editor) has its value written as JSON (see
+        // InputWidgetRenderer): it comes back as JSON, and it is read as JSON.
         return $property instanceof ArraySchemaInterface || $property instanceof ObjectSchemaInterface
             ? ['json_to_array']
             : [];
-    }
-
-    /**
-     * @param ControlInterface $control The UI control element.
-     * @return list<string>
-     */
-    private function derivesControlTransformRules(ControlInterface $control): array
-    {
-        return $control->getControlType() === 'editor' ? ['strip_tags'] : [];
     }
 
     /**

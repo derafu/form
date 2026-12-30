@@ -1,0 +1,85 @@
+{
+    "meta": {
+        "name": "Error messages",
+        "description": "Checkboxes, radios and a slider with a message of their own (the option error_message), that is shown below the field when it has errors, together with the errors of the validation. The slider goes from 1 to 10, and the rules of the form ask for 6 or more, which the browser does not know. Send the form with the button that skips the validation of the browser to see all of them.",
+        "tags": [
+            "errors",
+            "checkboxes",
+            "radio",
+            "slider"
+        ],
+        "submitted": {
+            "reason": "The example is there to show the errors: no interest and no plan are chosen, and the rating is below 6.",
+            "errors": {
+                "interests": ["Field is required."],
+                "plan": ["Field is required."],
+                "rating": ["Must be greater than or equal to 6."]
+            }
+        }
+    },
+    "form": {
+        "schema": {
+            "type": "object",
+            "required": ["interests", "plan"],
+            "properties": {
+                "interests": {
+                    "type": "array",
+                    "title": "Interests",
+                    "items": {
+                        "type": "string",
+                        "enum": ["Sports", "Music", "Travel", "Reading"]
+                    },
+                    "uniqueItems": true,
+                    "minItems": 1
+                },
+                "plan": {
+                    "type": "string",
+                    "title": "Plan",
+                    "enum": ["Free", "Pro", "Enterprise"]
+                },
+                "rating": {
+                    "type": "integer",
+                    "title": "Rating",
+                    "exclusiveMinimum": 0,
+                    "maximum": 10
+                }
+            }
+        },
+        "uischema": {
+            "type": "VerticalLayout",
+            "elements": [
+                {
+                    "type": "Control",
+                    "scope": "#/properties/interests",
+                    "options": {
+                        "error_message": "Choose at least one interest."
+                    }
+                },
+                {
+                    "type": "Control",
+                    "scope": "#/properties/plan",
+                    "options": {
+                        "type": "radio",
+                        "error_message": "Choose a plan to continue."
+                    }
+                },
+                {
+                    "type": "Control",
+                    "scope": "#/properties/rating",
+                    "options": {
+                        "type": "slider",
+                        "error_message": "Move the slider to 6 or more."
+                    }
+                }
+            ]
+        },
+        "rules": {
+            "rating": {
+                "validate": ["gte:6"]
+            }
+        },
+        "data": {
+            "rating": 5
+        }
+    }
+}

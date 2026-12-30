@@ -174,7 +174,7 @@
         "data": {
             "name": "John Doe",
             "email": "john.doe@example.com",
-            "telephone": "+1 (555) 123-4567",
+            "telephone": "+1 555 123 4567",
             "company": "Acme Corporation",
             "subject": "Product Inquiry",
             "message": "I'm interested in learning more about your services.",

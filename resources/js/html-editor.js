@@ -3,23 +3,85 @@
 /**
  * Initialize the HTML editor using the Summernote library.
  *
+ * Each field gets its editor once, also the fields of the rows that are added
+ * later to a collection (the event `derafu-form:row-added`), so calling it
+ * again does not repeat the editors. The editors of a row that is removed are
+ * destroyed (the event `derafu-form:row-removed`): nothing of them is left in
+ * the page. The dialogs of the editor are in the body of the page, out of the
+ * form (`dialogsInBody`), so their controls are not sent. Summernote uses the
+ * tooltips of Bootstrap, which Bootstrap gives to jQuery on DOMContentLoaded:
+ * call it from then on.
+ *
  * @param {string} selector - The selector for the HTML editor.
  * @param {object} options - The options for the HTML editor.
  */
-function initHtmlEditor(selector, options) {
-    if (selector === undefined) {
-        selector = '.derafu-form-html-editor';
-    }
+function initHtmlEditor(selector = '.derafu-form-html-editor', options = {}) {
+    prepareHtmlEditors(document, selector, options);
+    document.addEventListener('derafu-form:row-added', event => {
+        prepareHtmlEditors(event.target, selector, options);
+    });
+    document.addEventListener('derafu-form:row-removed', event => {
+        event.target.querySelectorAll(selector).forEach(field => {
+            if (htmlEditors.has(field)) {
+                $(field).summernote('destroy');
+                htmlEditors.delete(field);
+            }
+        });
+    });
+}
 
-    // Get the height of the field.
-    const minHeight = 350;
-    const firstEl = document.querySelector(selector);
-    const fieldHeight = firstEl ? firstEl.offsetHeight : 0;
+/**
+ * The fields that already have an editor.
+ *
+ * @type {WeakSet<Element>}
+ */
+const htmlEditors = new WeakSet();
 
-    // Build the default options.
-    let defaultOptions = {
+/**
+ * Creates the editor of each field of a part of the page that has none.
+ *
+ * @param {ParentNode} root - Where the fields are.
+ * @param {string} selector - The selector of the fields.
+ * @param {object} options - The options for the HTML editor.
+ */
+function prepareHtmlEditors(root, selector, options) {
+    const fields = [
+        ...(root instanceof Element && root.matches(selector) ? [root] : []),
+        ...root.querySelectorAll(selector),
+    ];
+    fields.forEach(field => {
+        if (htmlEditors.has(field)) {
+            return;
+        }
+        htmlEditors.add(field);
+
+        const label = field.parentElement.querySelector('label');
+        if (label) {
+            label.style.display = 'none';
+        }
+
+        // Summernote hides the original control, and a hidden control can not be
+        // focused: with `required` the browser would block the submit and show
+        // nothing. The server asks for the value.
+        field.required = false;
+
+        // Summernote is a jQuery plugin and requires $ for initialization.
+        $(field).summernote({ ...htmlEditorDefaults(field), ...options });
+    });
+}
+
+/**
+ * The default options of the editor of a field.
+ *
+ * @param {Element} field - The field.
+ * @returns {object}
+ */
+function htmlEditorDefaults(field) {
+    return {
         placeholder: '...',
-        height: Math.max(fieldHeight, minHeight),
+        // The dialogs (link, image) are not in the form: they are not sent.
+        dialogsInBody: true,
+        height: Math.max(field.offsetHeight, 350),
         toolbar: [
             ['style', ['style']],
             ['font', ['bold', 'underline', 'clear','strikethrough', 'superscript', 'subscript', 'fontname']],
@@ -30,51 +92,11 @@ function initHtmlEditor(selector, options) {
             ['view', ['codeview']],
         ],
         callbacks: {
-            onChange: function(contents, $editable) {
-                // $editable is a jQuery object provided by Summernote.
-                // Use [0] to get the underlying DOM element.
-                const noteEditor = $editable[0].closest('.note-editor');
-                if (!noteEditor) return;
-
-                // The original textarea/input is a sibling of .note-editor.
-                const parent = noteEditor.parentElement;
-                const targetField = Array.from(parent.children).find(
-                    el => (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && el !== noteEditor
-                );
-
-                if (targetField) {
-                    targetField.value = contents;
-                }
+            onChange: function(contents) {
+                field.value = contents;
             }
         }
     };
-
-    // Merge the default options with the provided options.
-    if (options === undefined) {
-        options = defaultOptions;
-    } else {
-        options = { ...defaultOptions, ...options };
-    }
-
-    // Hide the label if it exists, by looking for a label child within the
-    // input's parent element.
-    if (firstEl) {
-        const label = firstEl.parentElement.querySelector('label');
-        if (label) {
-            label.style.display = 'none';
-        }
-    }
-
-    // Summernote hides the original control, and a hidden control can not be
-    // focused: with `required` the browser would block the submit and show
-    // nothing. The server asks for the value.
-    document.querySelectorAll(selector).forEach(function(element) {
-        element.required = false;
-    });
-
-    // Initialize the editor.
-    // Summernote is a jQuery plugin and requires $ for initialization.
-    $(selector).summernote(options);
 }
 
 // Export the functions for use in other modules.

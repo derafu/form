@@ -159,7 +159,7 @@ final class WidgetFactoryTest extends TestCase
             'a boolean' => [['type' => 'boolean'], [], 'checkbox'],
             'an array of choices' => [$array(['type' => 'string', 'enum' => ['a', 'b']]), [], 'checkboxes'],
             'an array of items without choices' => [$array(['type' => 'string']), [], 'collection'],
-            'an array without items' => [['type' => 'array'], [], 'collection'],
+            'an array without items, a text with its JSON' => [['type' => 'array'], [], 'text'],
             'an object' => [['type' => 'object', 'properties' => ['x' => ['type' => 'string']]], [], 'compound'],
         ];
     }

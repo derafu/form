@@ -26,6 +26,7 @@ use Derafu\Form\Contract\Renderer\WidgetRendererInterface;
 use Derafu\Form\Contract\Schema\IntegerSchemaInterface;
 use Derafu\Form\Contract\Schema\NumberSchemaInterface;
 use Derafu\Form\Contract\Schema\StringSchemaInterface;
+use Derafu\Form\Renderer\Support\NumericLimits;
 use Derafu\Form\Renderer\Support\RequiredField;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException as InvalidArgumentException;
 use Derafu\Value\ValueType;
@@ -172,18 +173,16 @@ final class InputWidgetRenderer implements WidgetRendererInterface
             }
         }
 
-        if ($property instanceof IntegerSchemaInterface || $property instanceof NumberSchemaInterface) {
-            if ($property->getMinimum() !== null) {
-                $attrs['min'] = (string)$property->getMinimum();
-            }
-
-            if ($property->getMaximum() !== null) {
-                $attrs['max'] = (string)$property->getMaximum();
-            }
-
-            if ($property->getMultipleOf() !== null) {
-                $attrs['step'] = (string)$property->getMultipleOf();
-            }
+        if ($type === 'range') {
+            // The same control of HTML as the slider: the same limits, step
+            // and value.
+            $limits = NumericLimits::forRange($property, $name, $control->getOptions(), $value);
+            $attrs['min'] = $limits['min'];
+            $attrs['max'] = $limits['max'];
+            $attrs['step'] = $limits['step'];
+            $attrs['value'] = $limits['value'];
+        } elseif ($property instanceof IntegerSchemaInterface || $property instanceof NumberSchemaInterface) {
+            $attrs = array_merge($attrs, NumericLimits::forInput($property, $name));
         }
 
         // Add placeholder from control options if available.

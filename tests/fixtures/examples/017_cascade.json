@@ -197,9 +197,9 @@
             "region":       "rm",
             "provincia":    "santiago",
             "comuna":       "providencia",
-            "region_api":   "",
-            "provincia_api": "",
-            "comuna_api":   ""
+            "region_api":   "rm",
+            "provincia_api": "santiago",
+            "comuna_api":   "providencia"
         }
     }
 }

@@ -5,7 +5,15 @@
         "tags": [
             "wizard",
             "steps"
-        ]
+        ],
+        "submitted": {
+            "reason": "The signature file is an input of a file, and an input of a file can not have a value of its own (HTML): sent without changes, it is missing.",
+            "errors": {
+                "digitalSignature.signatureFile": [
+                    "Field is required."
+                ]
+            }
+        }
     },
     "form": {
         "schema": {
@@ -354,7 +362,8 @@
                                             "type": "Control",
                                             "scope": "#/properties/digitalSignature/properties/signatureFile",
                                             "options": {
-                                                "accept": ".p12,.pfx"
+                                                "accept": ".p12,.pfx",
+                                                "type": "file"
                                             }
                                         },
                                         {
@@ -678,6 +687,31 @@
                 }
             ]
         },
-        "data": {}
+        "data": {
+            "plan": {
+                "selectedPlan": "basic",
+                "acceptTerms": true
+            },
+            "digitalSignature": {
+                "signaturePassword": "example-signature-password"
+            },
+            "taxKey": {
+                "taxId": "76192083-9",
+                "taxPassword": "example-tax-password"
+            },
+            "taxpayerInfo": {
+                "legalName": "Comercial Ejemplo SpA",
+                "businessLine": "Venta al por menor de artículos de oficina",
+                "address": "Av. Providencia 1234",
+                "city": "Santiago",
+                "email": "contacto@example.com"
+            },
+            "documents": {
+                "enabledDocuments": [
+                    "factura",
+                    "boletaElectronica"
+                ]
+            }
+        }
     }
 }

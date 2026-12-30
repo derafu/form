@@ -21,6 +21,7 @@ use Derafu\Translation\Lint\MessageReference;
 use Derafu\Twig\Lint\TwigTranslationAudit;
 use Derafu\Twig\Service\TwigService;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -61,6 +62,11 @@ use PHPUnit\Framework\TestCase;
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\Widget\SliderWidgetRenderer::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\WidgetRendererProvider::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\WidgetRendererRegistry::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\CategorizationRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\GroupRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\HorizontalLayoutRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\VerticalLayoutRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\LabelRenderer::class)]
 final class FormMessagesTest extends TestCase
 {
     public function testThePackageIsTranslated(): void

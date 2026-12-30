@@ -13,10 +13,12 @@ declare(strict_types=1);
 namespace Derafu\Form\Renderer\Element;
 
 use Derafu\Form\Contract\FormInterface;
+use Derafu\Form\Contract\Processor\UiSchemaRuleEvaluatorInterface;
 use Derafu\Form\Contract\Renderer\ElementRendererInterface;
 use Derafu\Form\Contract\UiSchema\CategorizationInterface;
 use Derafu\Form\Contract\UiSchema\UiSchemaElementInterface;
 use Derafu\Form\Renderer\FormRenderer;
+use Derafu\Form\Renderer\Support\RuleOptions;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException as InvalidArgumentException;
 
 /**
@@ -24,6 +26,16 @@ use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException as I
  */
 final class CategorizationRenderer implements ElementRendererInterface
 {
+    /**
+     * @param UiSchemaRuleEvaluatorInterface|null $ruleEvaluator The evaluator
+     * of the rules, to draw the categorization and its categories as its rule says (and the controls that it
+     * contains). Without it the rule is not drawn.
+     */
+    public function __construct(
+        private readonly ?UiSchemaRuleEvaluatorInterface $ruleEvaluator = null,
+    ) {
+    }
+
     /**
      * {@inheritDoc}
      *
@@ -54,12 +66,22 @@ final class CategorizationRenderer implements ElementRendererInterface
         // Get categories of the categorization.
         $categories = $element->getCategories();
 
+        // The rule of the categorization, that applies to the categories.
+        $ruleOptions = RuleOptions::of($element, $form, $this->ruleEvaluator);
+        $childOptions = RuleOptions::forChildren($options, $ruleOptions);
+
         // Render each category.
         $categoriesHtml = [];
+        $categoriesRules = [];
 
         foreach ($categories as $category) {
             // Create category options by merging parent options with category-specific options.
-            $categoryOptions = array_merge($options, $category->getOptions());
+            $categoryOptions = array_merge($childOptions, $category->getOptions());
+
+            // The rule of the category, that applies to its tab and to the
+            // elements inside it.
+            $categoryRule = RuleOptions::of($category, $form, $this->ruleEvaluator);
+            $categoriesRules[] = $categoryRule;
 
             // Get elements of the category.
             $categoryElements = $category->getElements();
@@ -70,7 +92,7 @@ final class CategorizationRenderer implements ElementRendererInterface
                 $elementsHtml[] = $formRenderer->renderElement(
                     $categoryElement,
                     $form,
-                    $categoryOptions
+                    RuleOptions::forChildren($categoryOptions, $categoryRule)
                 );
             }
 
@@ -93,7 +115,16 @@ final class CategorizationRenderer implements ElementRendererInterface
         $categorizationOptions = $element->getOptions();
 
         // Merge options.
-        $finalOptions = array_merge($options, $categorizationOptions);
+        $finalOptions = array_merge($options, $categorizationOptions, $ruleOptions);
+
+        // The tab that is open is the first one that is shown.
+        $activeIndex = 0;
+        foreach ($categoriesRules as $index => $categoryRule) {
+            if (!isset($categoryRule['rule_initially_hidden'])) {
+                $activeIndex = $index;
+                break;
+            }
+        }
 
         // Prepare context for template.
         $context = [
@@ -101,6 +132,8 @@ final class CategorizationRenderer implements ElementRendererInterface
             'form' => $form,
             'options' => $finalOptions,
             'categories_html' => $categoriesHtml,
+            'categories_rules' => $categoriesRules,
+            'active_index' => $activeIndex,
         ];
 
         // Render the template.

@@ -10,9 +10,14 @@ export const CollectionWidget = {
         const tpl = document.getElementById(fieldName + '_template');
         const div = document.createElement('div');
         div.innerHTML = tpl.innerHTML.replaceAll('__INDEX__', count);
-        widget.querySelector('.derafu-form-collection-rows').appendChild(div.firstElementChild);
+        const row = div.firstElementChild;
+        widget.querySelector('.derafu-form-collection-rows').appendChild(row);
         widget.dataset.count = count + 1;
         CollectionWidget.updateButtons(widget);
+
+        // The scripts that prepare each field (the editors) prepare the ones
+        // of the row: the event `derafu-form:row-added` bubbles from it.
+        row.dispatchEvent(new CustomEvent('derafu-form:row-added', { bubbles: true }));
     },
 
     remove(btn) {
@@ -22,7 +27,11 @@ export const CollectionWidget = {
         if (rows.length <= min) {
             return;
         }
-        btn.closest('.derafu-form-collection-row').remove();
+        const row = btn.closest('.derafu-form-collection-row');
+        // The scripts that prepare each field (the editors) let go of the ones
+        // of the row: the event `derafu-form:row-removed` bubbles from it.
+        row.dispatchEvent(new CustomEvent('derafu-form:row-removed', { bubbles: true }));
+        row.remove();
         CollectionWidget.updateButtons(widget);
     },
 

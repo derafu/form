@@ -320,6 +320,106 @@ final class FormDataProcessorItemsTest extends TestCase
         $this->assertSame([['words' => [1, 2, 'x']]], $this->processedField($result));
     }
 
+    /**
+     * A list of rows that have settings, an object that the row draws as text
+     * with its JSON.
+     *
+     * @param array<string, mixed> $settings More of the schema of the settings.
+     * @return array<string, mixed>
+     */
+    private static function rowsWithSettings(array $settings = []): array
+    {
+        return [
+            'type' => 'array',
+            'items' => [
+                'type' => 'object',
+                'properties' => ['settings' => ['type' => 'object'] + $settings],
+            ],
+        ];
+    }
+
+    public function testAnObjectInsideAnItemThatIsSentAsJsonIsRead(): void
+    {
+        $result = $this->process(self::rowsWithSettings(), [['settings' => '{"visible":false}']]);
+
+        $this->assertTrue($result->isValid());
+        $this->assertSame([['settings' => ['visible' => false]]], $this->processedField($result));
+    }
+
+    public function testThePropertiesOfAnObjectInsideAnItemThatIsSentAsJsonAreCheckedInTheirPath(): void
+    {
+        $result = $this->process(
+            self::rowsWithSettings(['properties' => ['size' => ['type' => 'integer']]]),
+            [['settings' => '{"size":" 2 "}'], ['settings' => '{"size":"x"}']]
+        );
+
+        $this->assertSame(['field.1.settings.size' => ['Cannot cast non-numeric string to integer.']], $result->getErrors());
+        $this->assertSame([['settings' => ['size' => 2]], ['settings' => ['size' => 'x']]], $this->processedField($result));
+    }
+
+    public function testAnObjectInsideAnItemThatIsSentAsJsonThatIsNotValidIsAnError(): void
+    {
+        $result = $this->process(self::rowsWithSettings(), [['settings' => '{"visible":']]);
+
+        $this->assertSame(['field.0.settings' => 'json_to_array'], $result->getFailedRules());
+        $this->assertSame([['settings' => '{"visible":']], $this->processedField($result));
+    }
+
+    public function testAnArrayInsideAnItemThatIsSentAsJsonIsRead(): void
+    {
+        $result = $this->process([
+            'type' => 'array',
+            'items' => [
+                'type' => 'object',
+                'properties' => [
+                    'words' => ['type' => 'array', 'items' => ['type' => 'integer']],
+                ],
+            ],
+        ], [['words' => '[1," 2 "]']]);
+
+        $this->assertTrue($result->isValid());
+        $this->assertSame([['words' => [1, 2]]], $this->processedField($result));
+    }
+
+    public function testAnItemThatIsAnObjectWithoutPropertiesIsSentAsJson(): void
+    {
+        $result = $this->process(['type' => 'array', 'items' => ['type' => 'object']], ['{"a":1}', '{"b":[2]}']);
+
+        $this->assertTrue($result->isValid());
+        $this->assertSame([['a' => 1], ['b' => [2]]], $this->processedField($result));
+    }
+
+    public function testAnItemThatIsAnObjectWithoutPropertiesThatIsNotJsonIsAnError(): void
+    {
+        $result = $this->process(['type' => 'array', 'items' => ['type' => 'object']], ['{"a":1}', '{"b":']);
+
+        $this->assertSame(['field.1' => 'json_to_array'], $result->getFailedRules());
+        $this->assertSame([['a' => 1], '{"b":'], $this->processedField($result));
+    }
+
+    public function testAnItemThatIsAnArrayWithoutItemsIsSentAsJson(): void
+    {
+        $result = $this->process(['type' => 'array', 'items' => ['type' => 'array']], ['["x",1]', '[{"a":2}]']);
+
+        $this->assertTrue($result->isValid());
+        $this->assertSame([['x', 1], [['a' => 2]]], $this->processedField($result));
+    }
+
+    public function testAnItemThatIsAnArrayWithoutItemsThatIsNotJsonIsAnError(): void
+    {
+        $result = $this->process(['type' => 'array', 'items' => ['type' => 'array']], ['[1]', '[1,']);
+
+        $this->assertSame(['field.1' => 'json_to_array'], $result->getFailedRules());
+        $this->assertSame([[1], '[1,'], $this->processedField($result));
+    }
+
+    public function testAnItemThatIsAnArrayWithItemsIsNotReadAsJson(): void
+    {
+        $result = $this->process(['type' => 'array', 'items' => ['type' => 'array', 'items' => ['type' => 'integer']]], ['[1]']);
+
+        $this->assertSame(['field.0' => 'indexed_to_list'], $result->getFailedRules());
+    }
+
     public function testTheRulesOfTheDefinitionApplyToTheItems(): void
     {
         $result = $this->process(['type' => 'array', 'items' => ['type' => 'string']], ['PHP', 'Json Forms'], [
@@ -338,5 +438,36 @@ final class FormDataProcessorItemsTest extends TestCase
 
         $invalid = $this->process(['type' => 'array'], ['x', '']);
         $this->assertSame(['field.1' => ['Field is required.']], $invalid->getErrors());
+    }
+
+    public function testACheckboxOfAnItemThatIsNotCheckedIsFalse(): void
+    {
+        // The browser does not send a checkbox that is not checked, as in the
+        // fields of the form.
+        $result = $this->process(
+            [
+                'type' => 'array',
+                'items' => [
+                    'type' => 'object',
+                    'properties' => ['name' => ['type' => 'string'], 'primary' => ['type' => 'boolean']],
+                ],
+            ],
+            [['name' => 'a', 'primary' => 'on'], ['name' => 'b']]
+        );
+
+        $this->assertSame([], $result->getErrors());
+        $this->assertSame(
+            [['name' => 'a', 'primary' => true], ['name' => 'b', 'primary' => false]],
+            $this->processedField($result)
+        );
+    }
+
+    public function testAnItemOfAListOfBooleansThatIsEmptyIsMissing(): void
+    {
+        // An item is in the list only if it was sent: an empty one is not a
+        // checkbox that is not checked.
+        $result = $this->process(['type' => 'array', 'items' => ['type' => 'boolean']], ['on', '']);
+
+        $this->assertSame(['field.1' => ['Field is required.']], $result->getErrors());
     }
 }

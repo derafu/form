@@ -22,7 +22,7 @@ use Derafu\Form\Contract\Schema\PropertySchemaInterface;
  *   1. Rules derived from the JSON Schema property definitions (type, format,
  *      constraints such as minLength, minimum, enum …).
  *   2. Rules derived from the UI schema control options (e.g. 'image' control
- *      adds image validation; 'editor' control adds strip_tags transform).
+ *      adds image validation).
  *   3. Explicit rules from the form's 'rules' section (via FormInterface::getRules()),
  *      merged on top of the derived ones:
  *      - cast:      explicit replaces derived (mutually exclusive).

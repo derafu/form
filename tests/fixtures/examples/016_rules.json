@@ -1,7 +1,7 @@
 {
     "meta": {
         "name": "Field Rules",
-        "description": "Demonstrates the 4 JSON Forms rule effects (SHOW, HIDE, ENABLE, DISABLE) applied to individual controls. Based on an employee contract form where fields appear, disappear, enable, or disable depending on the selected contract type and medical benefit.",
+        "description": "Demonstrates the 4 JSON Forms rule effects (SHOW, HIDE, ENABLE, DISABLE) applied to controls and to the elements that contain them. Based on an employee contract form where fields appear, disappear, enable, or disable depending on the selected contract type and medical benefit. The rule of a layout, a group or a category applies to every control inside it: the salary is disabled for a contract of fees, the detail of the benefit is shown only with the benefit (and its health plan is hidden for a contract of fees, by the rule of its own control), and the tab of the fees is shown only for a contract of fees.",
         "tags": [
             "withSchema",
             "withUiSchema",
@@ -54,6 +54,26 @@
                     "title": "Copago (%)",
                     "minimum": 0,
                     "maximum": 100
+                },
+                "sueldo_base": {
+                    "type": "integer",
+                    "title": "Sueldo Base"
+                },
+                "gratificacion": {
+                    "type": "boolean",
+                    "title": "Gratificación Legal"
+                },
+                "plan_salud": {
+                    "type": "string",
+                    "title": "Plan de Salud"
+                },
+                "retencion": {
+                    "type": "number",
+                    "title": "Retención (%)"
+                },
+                "contacto_emergencia": {
+                    "type": "string",
+                    "title": "Contacto de Emergencia"
                 }
             },
             "required": [
@@ -143,6 +163,101 @@
                             }
                         }
                     }
+                },
+                {
+                    "type": "HorizontalLayout",
+                    "elements": [
+                        {
+                            "type": "Control",
+                            "scope": "#/properties/sueldo_base",
+                            "label": "Sueldo Base"
+                        },
+                        {
+                            "type": "Control",
+                            "scope": "#/properties/gratificacion",
+                            "label": "Gratificación Legal"
+                        }
+                    ],
+                    "rule": {
+                        "effect": "DISABLE",
+                        "condition": {
+                            "scope": "#/properties/tipo_contrato",
+                            "schema": {
+                                "const": "honorarios"
+                            }
+                        }
+                    }
+                },
+                {
+                    "type": "Group",
+                    "label": "Detalle del Beneficio",
+                    "elements": [
+                        {
+                            "type": "Control",
+                            "scope": "#/properties/plan_salud",
+                            "label": "Plan de Salud",
+                            "rule": {
+                                "effect": "HIDE",
+                                "condition": {
+                                    "scope": "#/properties/tipo_contrato",
+                                    "schema": {
+                                        "const": "honorarios"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "rule": {
+                        "effect": "SHOW",
+                        "condition": {
+                            "scope": "#/properties/beneficio_medico",
+                            "schema": {
+                                "const": "si"
+                            }
+                        }
+                    }
+                },
+                {
+                    "type": "Categorization",
+                    "elements": [
+                        {
+                            "type": "Category",
+                            "label": "Boleta de Honorarios",
+                            "options": {
+                                "id": "honorarios"
+                            },
+                            "elements": [
+                                {
+                                    "type": "Control",
+                                    "scope": "#/properties/retencion",
+                                    "label": "Retención (%)"
+                                }
+                            ],
+                            "rule": {
+                                "effect": "SHOW",
+                                "condition": {
+                                    "scope": "#/properties/tipo_contrato",
+                                    "schema": {
+                                        "const": "honorarios"
+                                    }
+                                }
+                            }
+                        },
+                        {
+                            "type": "Category",
+                            "label": "Contacto",
+                            "options": {
+                                "id": "contacto"
+                            },
+                            "elements": [
+                                {
+                                    "type": "Control",
+                                    "scope": "#/properties/contacto_emergencia",
+                                    "label": "Contacto de Emergencia"
+                                }
+                            ]
+                        }
+                    ]
                 }
             ]
         },
@@ -153,7 +268,11 @@
             "semanas_cotizadas": 12,
             "beneficio_medico": "si",
             "aseguradora": "Consalud",
-            "copago": 20
+            "copago": 20,
+            "sueldo_base": 900000,
+            "gratificacion": true,
+            "plan_salud": "Plan Oro",
+            "contacto_emergencia": "Ana Pérez"
         }
     }
 }

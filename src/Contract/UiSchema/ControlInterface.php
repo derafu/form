@@ -62,8 +62,8 @@ interface ControlInterface extends UiSchemaElementInterface
      * overrides the default widget selection that is based on the JSON Schema
      * property type and format.
      *
-     * Common values: `"file"`, `"image"`, `"editor"`, `"radio"`,
-     * `"choice"`, `"textarea"`, `"slider"`, `"range"`, `"float"`.
+     * Common values: `"file"`, `"image"`, `"radio"`, `"choice"`,
+     * `"textarea"`, `"slider"`, `"range"`, `"float"`.
      *
      * @return string|null The declared control type, or null when absent.
      */

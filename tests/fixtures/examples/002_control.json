@@ -318,7 +318,7 @@
             "checkbox": true,
             "choice": "Option 1",
             "color": "#ff5733",
-            "datetime": "2025-03-04T14:30:00+02:00",
+            "datetime": "2025-03-04T14:30",
             "date": "2025-03-04",
             "duration": "P1Y2M3DT4H5M6S",
             "email": "user@example.com",

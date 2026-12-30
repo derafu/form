@@ -48,6 +48,7 @@
     {% if options.rule is defined and options.rule is not null %}
         data-rule="{{ options.rule|json_encode }}"
         data-field="{{ field.property.name }}"
+        {% if options.rule_initially_inactive|default(false) %}data-rule-inactive{% endif %}
     {% endif %}>
     {# Special handling for checkboxes and radio buttons #}
     {% if is_checkbox or is_choice_multiple %}

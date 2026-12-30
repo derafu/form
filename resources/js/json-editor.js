@@ -10,14 +10,15 @@ const editors = new WeakMap();
 /**
  * Initialize the JSON editor using the JSONEditor library.
  *
+ * Each field gets its editor once, also the fields of the rows that are added
+ * later to a collection (the event `derafu-form:row-added`), so calling it
+ * again does not repeat the editors. The editors of a row that is removed are
+ * destroyed (the event `derafu-form:row-removed`).
+ *
  * @param {string} selector - The selector for the input(s) to replace.
  * @param {object} options  - The options for the JSON editor.
  */
-function initJsonEditor(selector, options) {
-    if (selector === undefined) {
-        selector = '.derafu-form-json-editor';
-    }
-
+function initJsonEditor(selector = '.derafu-form-json-editor', options) {
     // Build the default options.
     const defaultOptions = {
         language: 'en',
@@ -38,8 +39,35 @@ function initJsonEditor(selector, options) {
         options = { ...defaultOptions, ...options };
     }
 
-    // Initialize the JSON editor for each field (input or textarea).
-    document.querySelectorAll(selector).forEach(function(field) {
+    prepareJsonEditors(document, selector, options);
+    document.addEventListener('derafu-form:row-added', event => {
+        prepareJsonEditors(event.target, selector, options);
+    });
+    document.addEventListener('derafu-form:row-removed', event => {
+        event.target.querySelectorAll(selector).forEach(field => {
+            editors.get(field)?.destroy();
+            editors.delete(field);
+        });
+    });
+}
+
+/**
+ * Creates the editor of each field of a part of the page that has none.
+ *
+ * @param {ParentNode} root - Where the fields are.
+ * @param {string} selector - The selector of the fields.
+ * @param {object} options - The options for the JSON editor.
+ */
+function prepareJsonEditors(root, selector, options) {
+    const fields = [
+        ...(root instanceof Element && root.matches(selector) ? [root] : []),
+        ...root.querySelectorAll(selector),
+    ];
+    fields.forEach(function(field) {
+        if (editors.has(field)) {
+            return;
+        }
+
         // Parse the current value of the field as the initial JSON content.
         // Fall back to an empty object if the value is empty or invalid.
         let initialJson = {};

@@ -16,8 +16,7 @@ use Derafu\Array\ArrayReader;
 use Derafu\Form\Contract\FormFieldInterface;
 use Derafu\Form\Contract\Renderer\FormRendererInterface;
 use Derafu\Form\Contract\Renderer\WidgetRendererInterface;
-use Derafu\Form\Contract\Schema\IntegerSchemaInterface;
-use Derafu\Form\Contract\Schema\NumberSchemaInterface;
+use Derafu\Form\Renderer\Support\NumericLimits;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException as InvalidArgumentException;
 use Derafu\Value\ValueType;
 
@@ -71,7 +70,7 @@ final class SliderWidgetRenderer implements WidgetRendererInterface
         }
 
         $name = $field->getName();
-        $value = $options['value'] ?? null;
+        $value = $options['value'] ?? $field->getData();
 
         // Build HTML attributes for the input.
         $attrs = [
@@ -81,54 +80,14 @@ final class SliderWidgetRenderer implements WidgetRendererInterface
             'class' => $widgetClass,
         ];
 
-        // Set default min/max values
-        $attrs['min'] = '0';
-        $attrs['max'] = '100';
-        $attrs['step'] = '1';
-
-        // Handle numeric schema constraints
-        if (
-            $property instanceof NumberSchemaInterface
-            || $property instanceof IntegerSchemaInterface
-        ) {
-            if ($property->getMinimum() !== null) {
-                $attrs['min'] = (string)$property->getMinimum();
-            }
-            if ($property->getMaximum() !== null) {
-                $attrs['max'] = (string)$property->getMaximum();
-            }
-            if ($property->getMultipleOf() !== null) {
-                $attrs['step'] = (string)$property->getMultipleOf();
-            }
-        }
-
-        // Control options
-        $controlOptions = $control->getOptions();
-
-        // Handle step from control options
-        $controlReader = ArrayReader::fromArray($controlOptions);
-        $step = $controlReader->get('step', ValueType::mixed());
-        if (!empty($step)) {
-            $attrs['step'] = (string) ValueType::toNumber()->parse($step);
-        }
-
-        // Handle min/max from control options (override schema if present)
-        $min = $controlReader->get('min', ValueType::mixed());
-        if (!empty($min)) {
-            $attrs['min'] = (string) ValueType::toNumber()->parse($min);
-        }
-        $max = $controlReader->get('max', ValueType::mixed());
-        if (!empty($max)) {
-            $attrs['max'] = (string) ValueType::toNumber()->parse($max);
-        }
-
-        // Add value if present, otherwise set to middle of the range that the
-        // slider has, with the limits of the control already applied.
-        if ($value !== null) {
-            $attrs['value'] = is_scalar($value) ? (string) $value : json_encode($value);
-        } else {
-            $attrs['value'] = (string) round(((float) $attrs['min'] + (float) $attrs['max']) / 2);
-        }
+        // The limits and the step of the control are over the ones of the
+        // schema, and the value is the one that the browser will have (see
+        // NumericLimits).
+        $limits = NumericLimits::forRange($property, $name, $control->getOptions(), $value);
+        $attrs['min'] = $limits['min'];
+        $attrs['max'] = $limits['max'];
+        $attrs['step'] = $limits['step'];
+        $attrs['value'] = $limits['value'];
 
         // Merge additional attributes from options
         $attrs = array_merge($attrs, $customAttrs);

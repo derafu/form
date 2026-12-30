@@ -15,6 +15,7 @@ namespace Derafu\Form\UiSchema;
 use Derafu\Array\ArrayReader;
 use Derafu\Form\Abstract\AbstractUiSchemaElement;
 use Derafu\Form\Contract\UiSchema\LabelInterface;
+use Derafu\Form\Contract\UiSchema\UiSchemaRuleInterface;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException as InvalidArgumentException;
 use Derafu\Value\ValueType;
 
@@ -36,10 +37,12 @@ final class Label extends AbstractUiSchemaElement implements LabelInterface
      * Constructor.
      *
      * @param string $text The label text.
+     * @param UiSchemaRuleInterface|null $rule The rule of the label.
+     * @param array<string, mixed> $options The options of the label.
      */
-    public function __construct(string $text)
+    public function __construct(string $text, ?UiSchemaRuleInterface $rule = null, array $options = [])
     {
-        parent::__construct([]);
+        parent::__construct(new UiSchemaElementDefinition(rule: $rule, options: $options));
 
         $this->text = $text;
     }
@@ -67,10 +70,11 @@ final class Label extends AbstractUiSchemaElement implements LabelInterface
      */
     public function toArray(): array
     {
+        // The rule and the options, after what is specific to the label.
         return [
             'type' => $this->getType(),
             'text' => $this->text,
-        ];
+        ] + $this->definition->toArray();
     }
 
     /**
@@ -89,6 +93,12 @@ final class Label extends AbstractUiSchemaElement implements LabelInterface
      */
     public static function fromArray(array $definition): static
     {
-        return new static(ArrayReader::fromArray($definition)->require('text', ValueType::string()));
+        $element = UiSchemaElementDefinition::fromArray($definition);
+
+        return new static(
+            ArrayReader::fromArray($definition)->require('text', ValueType::string()),
+            $element->rule,
+            $element->options
+        );
     }
 }

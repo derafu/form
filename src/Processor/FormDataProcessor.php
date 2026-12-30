@@ -27,6 +27,10 @@ use Derafu\Form\Contract\Rules\FormRulesInterface;
 use Derafu\Form\Contract\Schema\ArraySchemaInterface;
 use Derafu\Form\Contract\Schema\ObjectSchemaInterface;
 use Derafu\Form\Contract\Schema\PropertySchemaInterface;
+use Derafu\Form\Contract\UiSchema\ControlInterface;
+use Derafu\Form\Contract\UiSchema\ElementsAwareInterface;
+use Derafu\Form\Contract\UiSchema\UiSchemaElementInterface;
+use Derafu\Form\Contract\UiSchema\UiSchemaRuleInterface;
 use Derafu\Form\Data\FieldPath;
 use Derafu\Form\Exception\CaptchaUnavailableException;
 use Derafu\Translation\Contract\TranslatableInterface;
@@ -169,12 +173,17 @@ final class FormDataProcessor implements FormDataProcessorInterface
             }
         }
 
+        // The rules of the UI schema see each field as the browser does: what
+        // was sent, of the type of the field, before the other rules change it.
+        $ruleData = $this->valuesForTheRules($form, $data);
+        $rulesOfTheFields = $this->rulesOfTheFields([$form->getUiSchema()]);
+
         // Process each field using the rules now stored in the form.
         foreach ($form->getFields() as $fieldName => $field) {
-            // Skip fields whose UiSchema rule makes them inactive given the
+            // Skip fields whose UiSchema rules make them inactive given the
             // current submitted data. Inactive fields are not validated and
             // not included in the processed result.
-            if (!$this->isFieldActive($field, $data)) {
+            if (!$this->isFieldActive($rulesOfTheFields[$fieldName] ?? [], $ruleData)) {
                 $skippedFields[$fieldName] = true;
                 continue;
             }
@@ -186,18 +195,10 @@ final class FormDataProcessor implements FormDataProcessorInterface
                 continue;
             }
 
-            $fieldValue = FieldPath::get($data, $fieldName);
-            $fieldRules = $form->getRules()[$fieldName];
-
-            // A checkbox that is not checked is not sent by the browser: the
-            // field that is a boolean and has no value is `false`, not a value
-            // that is missing (which the processor leaves as `null`).
-            if (
-                in_array($fieldRules['cast'] ?? null, ['boolean', 'bool'], true)
-                && ($fieldValue === null || $fieldValue === '')
-            ) {
-                $fieldValue = false;
-            }
+            $fieldValue = $this->sentValue(
+                FieldPath::get($data, $fieldName),
+                $form->getRules()[$fieldName]['cast'] ?? null
+            );
 
             // Process the field value through all rules. The errors are
             // collected by path: the one of the field and the ones of the
@@ -325,8 +326,12 @@ final class FormDataProcessor implements FormDataProcessorInterface
             $processed = [];
             foreach ($children as $key => [$childSchema, $childPattern]) {
                 foreach ($key === '*' ? array_keys($sent) : [$key] as $childKey) {
+                    // A property of an object that is an item is sent as a
+                    // field is (a checkbox that is not checked is not sent);
+                    // an item is in the list only if it was sent.
+                    $childValue = $sent[$childKey] ?? null;
                     $processed[$childKey] = $this->processValue(
-                        $sent[$childKey] ?? null,
+                        $key === '*' ? $childValue : $this->sentValue($childValue, $rules[$childPattern]['cast'] ?? null),
                         $childSchema,
                         $childPattern,
                         $path . '.' . $childKey,
@@ -652,22 +657,103 @@ final class FormDataProcessor implements FormDataProcessorInterface
     // =========================================================================
 
     /**
-     * Determines whether a field is active given the current submitted data.
+     * The value of a field as it was sent.
      *
-     * Delegates to UiSchemaRuleEvaluator. A field with no rule is always active.
+     * A checkbox that is not checked is not sent by the browser: the field that
+     * is a boolean and has no value is `false`, not a value that is missing
+     * (which the processor leaves as `null`).
      *
-     * @param FormFieldInterface $field The field to evaluate.
-     * @param array<array-key, mixed> $data The full submitted data array.
-     * @return bool True if the field should be processed, false if it must be skipped.
+     * @param mixed $value What was sent for the field.
+     * @param string|null $cast The cast of the field.
+     * @return mixed
      */
-    private function isFieldActive(FormFieldInterface $field, array $data): bool
+    private function sentValue(mixed $value, ?string $cast): mixed
     {
-        $rule = $field->getControl()->getRule();
+        return in_array($cast, ['boolean', 'bool'], true) && ($value === null || $value === '')
+            ? false
+            : $value;
+    }
 
-        if ($rule === null) {
-            return true;
+    /**
+     * The data that the rules of the UI schema see: each field as it was
+     * sent, of its type (its cast), before the other rules change it. A
+     * checkbox that is checked is `true`, and a number is a number, as the
+     * conditions of the rules compare them.
+     *
+     * A value that is empty (`''`, `[]`) is seen as it was sent, as the
+     * browser sees it. A value that is not of the type of the field is seen as
+     * it was sent too: the field reports it when it is processed.
+     *
+     * @param FormInterface $form The form, with its rules resolved.
+     * @param array<array-key, mixed> $data The data that was sent.
+     * @return array<array-key, mixed>
+     */
+    private function valuesForTheRules(FormInterface $form, array $data): array
+    {
+        $values = $data;
+        foreach (array_keys($form->getFields()) as $fieldName) {
+            $cast = $form->getRules()[$fieldName]['cast'] ?? null;
+            $value = $this->sentValue(FieldPath::get($data, $fieldName), $cast);
+            if ($cast !== null && !ValueInspector::isBlank($value)) {
+                try {
+                    $value = $this->processor->process($value, new RuleSet(cast: $cast));
+                } catch (ProcessorException) {
+                }
+            }
+            $values = FieldPath::set($values, $fieldName, $value);
         }
 
-        return $this->evaluator->isActive($rule, $data);
+        return $values;
+    }
+
+    /**
+     * The rules of the UI schema that apply to each field: the rule of its
+     * control and the rules of all the elements that contain it (layouts,
+     * groups, categorizations and categories), from the outer one.
+     *
+     * @param array<UiSchemaElementInterface> $elements The elements to look in.
+     * @param list<UiSchemaRuleInterface> $inherited The rules of the elements
+     * that contain them.
+     * @return array<string, list<UiSchemaRuleInterface>> The rules, by the name
+     * of the field.
+     */
+    private function rulesOfTheFields(array $elements, array $inherited = []): array
+    {
+        $rules = [];
+
+        foreach ($elements as $element) {
+            $rule = $element->getRule();
+            $elementRules = $rule === null ? $inherited : [...$inherited, $rule];
+
+            if ($element instanceof ControlInterface) {
+                $rules[$element->getPropertyName()] = $elementRules;
+            }
+
+            if ($element instanceof ElementsAwareInterface) {
+                $rules = array_merge($rules, $this->rulesOfTheFields($element->getElements(), $elementRules));
+            }
+        }
+
+        return $rules;
+    }
+
+    /**
+     * Determines whether a field is active given the current submitted data:
+     * every rule that applies to it must be active. A field with no rule is
+     * always active.
+     *
+     * @param list<UiSchemaRuleInterface> $rules The rules of the field.
+     * @param array<array-key, mixed> $data The values that the rules see.
+     * @return bool True if the field should be processed, false if it must be skipped.
+     */
+    private function isFieldActive(array $rules, array $data): bool
+    {
+        foreach ($rules as $rule) {
+            if (!$this->evaluator->isActive($rule, $data)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

@@ -9,7 +9,16 @@
             "rules",
             "transform",
             "cast-override"
-        ]
+        ],
+        "submitted": {
+            "reason": "The rules of the example change these values: the slug in lowercase and as a slug, the SKU in uppercase, the description without its HTML and the sort order as an integer.",
+            "data": {
+                "slug": "wireless-bluetooth-headphones",
+                "sku": "WBH-001-BLK",
+                "description": "Premium over-ear headphones with active noise cancellation and 30-hour battery life.",
+                "sort_order": 3
+            }
+        }
     },
     "form": {
         "schema": {
@@ -209,7 +218,7 @@
                             "type": "Control",
                             "scope": "#/properties/description",
                             "options": {
-                                "type": "editor"
+                                "type": "textarea"
                             }
                         },
                         {

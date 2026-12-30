@@ -34,7 +34,7 @@ final class UiSchemaElementOptionsTest extends TestCase
 {
     public function testGroupConstructorOptions(): void
     {
-        $group = new Group('Test', [], ['collapsible' => true, 'id' => 'my-group']);
+        $group = new Group('Test', [], null, ['collapsible' => true, 'id' => 'my-group']);
 
         $this->assertSame(['collapsible' => true, 'id' => 'my-group'], $group->getOptions());
     }
@@ -53,7 +53,7 @@ final class UiSchemaElementOptionsTest extends TestCase
 
     public function testGroupToArrayIncludesOptions(): void
     {
-        $group = new Group('Test', [], ['collapsible' => true]);
+        $group = new Group('Test', [], null, ['collapsible' => true]);
 
         $array = $group->toArray();
 
@@ -124,7 +124,7 @@ final class UiSchemaElementOptionsTest extends TestCase
 
     public function testCategorizationConstructorOptions(): void
     {
-        $cat = new Categorization([], ['tab_style' => 'vertical', 'id' => 'main-tabs']);
+        $cat = new Categorization([], null, ['tab_style' => 'vertical', 'id' => 'main-tabs']);
 
         $this->assertSame(['tab_style' => 'vertical', 'id' => 'main-tabs'], $cat->getOptions());
     }
@@ -142,7 +142,7 @@ final class UiSchemaElementOptionsTest extends TestCase
 
     public function testHorizontalLayoutConstructorOptions(): void
     {
-        $layout = new HorizontalLayout([], ['id' => 'my-row']);
+        $layout = new HorizontalLayout([], null, ['id' => 'my-row']);
 
         $this->assertSame(['id' => 'my-row'], $layout->getOptions());
     }
@@ -160,7 +160,7 @@ final class UiSchemaElementOptionsTest extends TestCase
 
     public function testVerticalLayoutConstructorOptions(): void
     {
-        $layout = new VerticalLayout([], ['id' => 'my-col']);
+        $layout = new VerticalLayout([], null, ['id' => 'my-col']);
 
         $this->assertSame(['id' => 'my-col'], $layout->getOptions());
     }
@@ -178,7 +178,7 @@ final class UiSchemaElementOptionsTest extends TestCase
 
     public function testGetIdReturnsExplicitId(): void
     {
-        $group = new Group('Test', [], ['id' => 'datos-personales']);
+        $group = new Group('Test', [], null, ['id' => 'datos-personales']);
 
         $this->assertSame('datos-personales', $group->getId());
     }
@@ -241,7 +241,7 @@ final class UiSchemaElementOptionsTest extends TestCase
 
     public function testCategorizationGetIdReturnsExplicitId(): void
     {
-        $cat = new Categorization([], ['id' => 'main-tabs']);
+        $cat = new Categorization([], null, ['id' => 'main-tabs']);
 
         $this->assertSame('main-tabs', $cat->getId());
     }

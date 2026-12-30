@@ -47,6 +47,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(\Derafu\Form\Renderer\Element\GroupRenderer::class)]
 #[CoversClass(\Derafu\Form\Renderer\Widget\CollectionWidgetRenderer::class)]
 #[CoversClass(\Derafu\Form\Renderer\Support\InputActionResolver::class)]
+#[CoversClass(\Derafu\Form\Renderer\Support\NumericLimits::class)]
 #[CoversClass(\Derafu\Form\Renderer\FormRenderer::class)]
 #[UsesClass(\Derafu\Form\Abstract\AbstractPropertySchema::class)]
 #[UsesClass(\Derafu\Form\Abstract\AbstractUiSchemaElement::class)]
@@ -69,6 +70,7 @@ use PHPUnit\Framework\TestCase;
 #[UsesTrait(\Derafu\Form\Schema\ObjectSchemaTrait::class)]
 #[UsesClass(\Derafu\Form\Schema\StringSchema::class)]
 #[UsesClass(\Derafu\Form\Schema\IntegerSchema::class)]
+#[UsesClass(\Derafu\Form\Schema\NumberSchema::class)]
 #[UsesClass(\Derafu\Form\Schema\ArraySchema::class)]
 #[UsesClass(\Derafu\Form\Schema\ObjectSchema::class)]
 #[UsesClass(\Derafu\Form\UiSchema\Control::class)]
@@ -84,6 +86,10 @@ use PHPUnit\Framework\TestCase;
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\Support\RequiredField::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Options\FormAttributes::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Schema\SchemaGuesser::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\CategorizationRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\HorizontalLayoutRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\VerticalLayoutRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Support\RuleOptions::class)]
 final class RendererOptionsTest extends TestCase
 {
     /**
@@ -148,6 +154,22 @@ final class RendererOptionsTest extends TestCase
             'step that is not a number' => [
                 ['type' => 'integer'], ['options' => ['type' => 'slider', 'step' => 'big']], [],
                 'The value at "$" must be of type float|int, string given.',
+            ],
+            'a step of a slider that is zero' => [
+                ['type' => 'integer'], ['options' => ['type' => 'slider', 'step' => 0]], [],
+                'The "step" of the field "field" must be greater than 0, 0 given.',
+            ],
+            'a step of a slider that is negative' => [
+                ['type' => 'integer'], ['options' => ['type' => 'slider', 'step' => -1]], [],
+                'The "step" of the field "field" must be greater than 0, -1 given.',
+            ],
+            'a multipleOf of a slider that is negative' => [
+                ['type' => 'number', 'multipleOf' => -0.5], ['options' => ['type' => 'slider']], [],
+                'The "multipleOf" of the field "field" must be greater than 0, -0.5 given.',
+            ],
+            'a multipleOf of a number that is zero' => [
+                ['type' => 'number', 'multipleOf' => 0], [], [],
+                'The "multipleOf" of the field "field" must be greater than 0, 0 given.',
             ],
             'actions with a length that is not an integer' => [
                 [], ['options' => ['type' => 'password', 'actions' => [['type' => 'generate-password', 'length' => 'long']]]], [],

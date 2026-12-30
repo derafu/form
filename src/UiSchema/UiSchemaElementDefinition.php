@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace Derafu\Form\UiSchema;
 
 use Derafu\Array\ArrayReader;
+use Derafu\Form\Contract\UiSchema\UiSchemaRuleInterface;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException as InvalidArgumentException;
 
 /**
@@ -32,16 +33,15 @@ final readonly class UiSchemaElementDefinition
      * @param string|null $type The type of the element ("Control", "Group"...).
      * @param string|null $scope The scope of the property, in a control.
      * @param string|null $label The label of the element.
+     * @param UiSchemaRuleInterface|null $rule The rule of the element.
      * @param array<string, mixed> $options The options of the element.
-     * @param array<string, mixed>|null $rule The rule of the element, as it was
-     * defined (it is turned into a rule when the element is asked for it).
      */
     public function __construct(
         public ?string $type = null,
         public ?string $scope = null,
         public ?string $label = null,
+        public ?UiSchemaRuleInterface $rule = null,
         public array $options = [],
-        public ?array $rule = null,
     ) {
     }
 
@@ -51,18 +51,20 @@ final readonly class UiSchemaElementDefinition
      * Unknown keys are ignored. A key whose value is `null` is taken as absent.
      *
      * @param array<string, mixed> $definition
-     * @throws InvalidArgumentException If a known key has a wrong type.
+     * @throws InvalidArgumentException If a known key has a wrong type, or if
+     * the rule is not valid.
      */
     public static function fromArray(array $definition): self
     {
         $reader = ArrayReader::fromArray($definition);
+        $rule = $reader->getMap('rule');
 
         return new self(
             type: $reader->getString('type'),
             scope: $reader->getString('scope'),
             label: $reader->getString('label'),
+            rule: $rule !== null ? UiSchemaRule::fromArray($rule) : null,
             options: $reader->getMap('options') ?? [],
-            rule: $reader->getMap('rule'),
         );
     }
 
@@ -70,7 +72,7 @@ final readonly class UiSchemaElementDefinition
      * Returns the definition as an array.
      *
      * Only the keys that are defined are included, in this order: `type`,
-     * `scope`, `label`, `options` (if there are any) and `rule`.
+     * `scope`, `label`, `rule` and `options` (if there are any).
      *
      * @return array<string, mixed>
      */
@@ -80,8 +82,8 @@ final readonly class UiSchemaElementDefinition
             'type' => $this->type,
             'scope' => $this->scope,
             'label' => $this->label,
+            'rule' => $this->rule?->toArray(),
             'options' => $this->options !== [] ? $this->options : null,
-            'rule' => $this->rule,
         ];
 
         return array_filter($array, static fn (mixed $value): bool => $value !== null);

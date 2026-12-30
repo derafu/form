@@ -82,6 +82,7 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\Derafu\Form\UiSchema\VerticalLayout::class)]
 #[UsesClass(\Derafu\Form\Widget\Widget::class)]
 #[UsesClass(\Derafu\Form\Widget\WidgetFactory::class)]
+#[UsesClass(\Derafu\Form\Renderer\Support\RuleOptions::class)]
 final class ElementRenderersTest extends TestCase
 {
     /**
@@ -132,6 +133,29 @@ final class ElementRenderersTest extends TestCase
         $html = $this->html([['type' => 'Label', 'text' => 'Hello']]);
 
         $this->assertStringContainsString('<label class="form-label">Hello</label>', $html);
+    }
+
+    #[Test]
+    public function shouldDrawALabelWithItsOwnOptions(): void
+    {
+        $html = $this->html([
+            ['type' => 'Label', 'text' => 'Title', 'options' => ['heading' => true, 'heading_level' => 4]],
+            ['type' => 'Label', 'text' => 'Text'],
+        ]);
+
+        $this->assertStringContainsString('<h4 class="form-label">Title</h4>', $html);
+        $this->assertStringContainsString('<label class="form-label">Text</label>', $html);
+    }
+
+    #[Test]
+    public function shouldDrawALabelWithItsOwnOptionsBeforeTheOnesThatAreGiven(): void
+    {
+        $html = $this->html(
+            [['type' => 'Label', 'text' => 'Title', 'options' => ['label_attr' => ['class' => 'mine']]]],
+            ['label_attr' => ['class' => 'given']]
+        );
+
+        $this->assertStringContainsString('<label class="mine">Title</label>', $html);
     }
 
     #[Test]

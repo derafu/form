@@ -13,21 +13,32 @@ declare(strict_types=1);
 namespace Derafu\TestsForm\UiSchema;
 
 use Derafu\Form\Abstract\AbstractUiSchemaElement;
+use Derafu\Form\UiSchema\ConditionSchema;
 use Derafu\Form\UiSchema\Control;
+use Derafu\Form\UiSchema\UiSchemaCompositeCondition;
+use Derafu\Form\UiSchema\UiSchemaCondition;
 use Derafu\Form\UiSchema\UiSchemaElementDefinition;
+use Derafu\Form\UiSchema\UiSchemaRule;
+use Derafu\Form\UiSchema\UiSchemaRuleEffect;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 
 /**
  * The definition of an element is read with the type that each key has, and a
- * control is not created without the scope of its property.
+ * control is not created without the scope of its property nor with a rule that
+ * is not valid.
  */
 #[CoversClass(UiSchemaElementDefinition::class)]
 #[CoversClass(Control::class)]
 #[CoversClass(AbstractUiSchemaElement::class)]
+#[UsesClass(UiSchemaRule::class)]
+#[UsesClass(UiSchemaCondition::class)]
+#[UsesClass(UiSchemaCompositeCondition::class)]
+#[UsesClass(ConditionSchema::class)]
 final class UiSchemaElementDefinitionTest extends TestCase
 {
     #[Test]
@@ -45,7 +56,7 @@ final class UiSchemaElementDefinitionTest extends TestCase
         $this->assertSame('#/properties/name', $definition->scope);
         $this->assertSame('Name', $definition->label);
         $this->assertSame(['placeholder' => 'Your name'], $definition->options);
-        $this->assertSame('HIDE', $definition->rule['effect'] ?? null);
+        $this->assertSame(UiSchemaRuleEffect::HIDE, $definition->rule?->getEffect());
     }
 
     #[Test]
@@ -65,14 +76,14 @@ final class UiSchemaElementDefinitionTest extends TestCase
     public function shouldWriteTheKeysInTheOrderOfTheDefinition(): void
     {
         $definition = UiSchemaElementDefinition::fromArray([
-            'rule' => ['effect' => 'SHOW'],
+            'rule' => ['effect' => 'SHOW', 'condition' => ['scope' => '#/properties/a', 'schema' => ['const' => 1]]],
             'options' => ['a' => 1],
             'label' => 'Name',
             'scope' => '#/properties/name',
             'type' => 'Control',
         ]);
 
-        $this->assertSame(['type', 'scope', 'label', 'options', 'rule'], array_keys($definition->toArray()));
+        $this->assertSame(['type', 'scope', 'label', 'rule', 'options'], array_keys($definition->toArray()));
     }
 
     #[Test]
@@ -100,6 +111,7 @@ final class UiSchemaElementDefinitionTest extends TestCase
             'label' => [['label' => true], 'The key "label" must be of type string, bool given.'],
             'options' => [['options' => 'x'], 'The key "options" must be of type map, string given.'],
             'rule' => [['rule' => ['a']], 'The key "rule.0" must be of type string key, int given.'],
+            'a rule that is not valid' => [['rule' => ['effect' => 'SHOW']], 'A UiSchemaRule definition requires a "condition" key.'],
         ];
     }
 
@@ -123,6 +135,15 @@ final class UiSchemaElementDefinitionTest extends TestCase
         $this->expectExceptionMessage('The key "scope" is required.');
 
         Control::fromArray(['type' => 'Control']);
+    }
+
+    #[Test]
+    public function shouldNotCreateAControlWithARuleThatIsNotValid(): void
+    {
+        $this->expectException(TranslatableInvalidArgumentException::class);
+        $this->expectExceptionMessage('A UiSchemaRule definition requires a "condition" key.');
+
+        new Control(['scope' => '#/properties/b', 'rule' => ['effect' => 'SHOW']]);
     }
 
     #[Test]

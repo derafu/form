@@ -31,6 +31,7 @@ use Derafu\Form\Contract\Processor\ProcessResultInterface;
 use Derafu\Form\Contract\Renderer\FormRendererInterface;
 use Derafu\Form\Factory\FormFactory;
 use Derafu\TestsForm\Fixture\FormTestContainer;
+use GuzzleHttp\Psr7\ServerRequest;
 
 $root = dirname(__DIR__, 2);
 require $root . '/vendor/autoload.php';
@@ -179,7 +180,15 @@ if ($code === '') {
     $form = $example->getForm();
     $result = null;
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-        $result = $container->getFormDataProcessor()->process($form, array_merge($_POST, $_FILES));
+        // The fields and the files of the submission, as PSR-7 gives them: a
+        // file is an uploaded file in the place of its field, also inside an
+        // object (`companyProfile[logo]`), where `$_FILES` has a shape of its own.
+        $request = ServerRequest::fromGlobals();
+        $parsedBody = $request->getParsedBody();
+        $result = $container->getFormDataProcessor()->process($form, array_replace_recursive(
+            is_array($parsedBody) ? $parsedBody : [],
+            $request->getUploadedFiles()
+        ));
         $form = $result->getForm();
     }
 
@@ -229,11 +238,11 @@ $cdn = 'https://cdn.jsdelivr.net/npm';
     <link rel="stylesheet" href="<?= $cdn ?>/bootstrap@5.3.8/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
     <link rel="stylesheet" href="<?= $cdn ?>/summernote@0.9.0/dist/summernote-bs5.min.css">
-    <link rel="stylesheet" href="<?= $cdn ?>/jsoneditor@10/dist/jsoneditor.min.css">
+    <link rel="stylesheet" href="<?= $cdn ?>/jsoneditor@10.4.3/dist/jsoneditor.min.css">
     <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
     <script src="<?= $cdn ?>/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"></script>
     <script src="<?= $cdn ?>/summernote@0.9.0/dist/summernote-bs5.min.js"></script>
-    <script src="<?= $cdn ?>/jsoneditor@10/dist/jsoneditor.min.js"></script>
+    <script src="<?= $cdn ?>/jsoneditor@10.4.3/dist/jsoneditor.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/notyf/3.10.0/notyf.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/notyf/3.10.0/notyf.min.js"></script>
     <!-- The actions of the inputs (show, generate and copy) call FormFields and UI of derafu-js. -->
@@ -266,21 +275,25 @@ $cdn = 'https://cdn.jsdelivr.net/npm';
     window.CollectionWidget = CollectionWidget;
     window.ChipsInput = ChipsInput;
 
-    CollectionWidget.init();
-    ChipsInput.init();
-    RangeInput.init();
-
     const mode = document.getElementById('color-mode');
     mode.value = localStorage.getItem('derafu-form-examples-mode') ?? 'auto';
     mode.addEventListener('change', () => {
         localStorage.setItem('derafu-form-examples-mode', mode.value);
         location.reload();
     });
-    UiSchemaRules.init();
-    UiSchemaCascade.init();
-    InvalidReveal.init();
-    initHtmlEditor();
-    initJsonEditor();
+
+    // On DOMContentLoaded, as a page does: Bootstrap gives its plugins to jQuery
+    // then (the tooltips that Summernote uses).
+    document.addEventListener('DOMContentLoaded', () => {
+        CollectionWidget.init();
+        ChipsInput.init();
+        RangeInput.init();
+        UiSchemaRules.init();
+        UiSchemaCascade.init();
+        InvalidReveal.init();
+        initHtmlEditor();
+        initJsonEditor();
+    });
 </script>
 </body>
 </html>

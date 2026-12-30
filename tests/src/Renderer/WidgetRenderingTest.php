@@ -48,6 +48,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(\Derafu\Form\Renderer\Element\GroupRenderer::class)]
 #[CoversClass(\Derafu\Form\Renderer\Widget\CollectionWidgetRenderer::class)]
 #[CoversClass(\Derafu\Form\Renderer\Support\InputActionResolver::class)]
+#[CoversClass(\Derafu\Form\Renderer\Support\NumericLimits::class)]
 #[CoversClass(\Derafu\Form\Renderer\FormRenderer::class)]
 #[UsesClass(\Derafu\Form\Abstract\AbstractPropertySchema::class)]
 #[UsesClass(\Derafu\Form\Abstract\AbstractUiSchemaElement::class)]
@@ -96,6 +97,8 @@ use PHPUnit\Framework\TestCase;
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Schema\BooleanSchema::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Data\FieldPath::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Schema\SchemaGuesser::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\CategorizationRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Support\RuleOptions::class)]
 final class WidgetRenderingTest extends TestCase
 {
     /**
@@ -209,13 +212,11 @@ final class WidgetRenderingTest extends TestCase
 
         $html = $this->row(
             ['type' => 'integer'],
-            ['options' => ['widget' => 'slider', 'min' => 2, 'max' => 8, 'step' => 2]],
-            ['value' => [1]]
+            ['options' => ['widget' => 'slider', 'min' => 2, 'max' => 8, 'step' => 2]]
         );
         $this->assertStringContainsString('min="2"', $html);
         $this->assertStringContainsString('max="8"', $html);
         $this->assertStringContainsString('step="2"', $html);
-        $this->assertStringContainsString('value="[1]"', $html);
         $this->assertStringContainsString('class="form-range"', $html);
         $this->assertStringContainsString('class="slider-group mb-3"', $html);
     }
@@ -943,16 +944,46 @@ final class WidgetRenderingTest extends TestCase
         $this->assertArrayNotHasKey('pattern', $attributes);
     }
 
-    #[Test]
-    public function shouldLimitTheValueOfANumber(): void
+    /**
+     * The limits of the schema as the browser of a number has to see them: the
+     * browser accepts the values that the schema accepts. HTML counts the steps
+     * from the min (1 when there is no step), and JSON Schema counts the
+     * multiples from 0 and accepts any number when there is no multipleOf.
+     *
+     * @return array<string, array{array<string, mixed>, ?string, ?string, string}>
+     */
+    public static function provideLimitsOfANumber(): array
     {
-        $attributes = $this->inputAttributes($this->row(['type' => 'integer', 'minimum' => 3, 'maximum' => 9], []));
-        $this->assertSame('3', $attributes['min']);
-        $this->assertSame('9', $attributes['max']);
+        return [
+            'a number, that accepts any number' => [['type' => 'number', 'minimum' => 0], '0', null, 'any'],
+            'a number without limits' => [['type' => 'number'], null, null, 'any'],
+            'an integer' => [['type' => 'integer', 'minimum' => 3, 'maximum' => 9], '3', '9', '1'],
+            'the exclusive limits of an integer' => [['type' => 'integer', 'exclusiveMinimum' => 0, 'exclusiveMaximum' => 10], '1', '9', '1'],
+            'the exclusive limits of a number, that HTML can not say' => [['type' => 'number', 'exclusiveMinimum' => 0, 'exclusiveMaximum' => 10], '0', '10', 'any'],
+            'the multiples inside the limits' => [['type' => 'number', 'minimum' => 10, 'maximum' => 20, 'multipleOf' => 3], '12', '18', '3'],
+            'the multiples of a decimal' => [['type' => 'number', 'minimum' => 0.25, 'maximum' => 0.95, 'multipleOf' => 0.1], '0.3', '0.9', '0.1'],
+            'the multiples inside exclusive limits' => [['type' => 'number', 'exclusiveMinimum' => 0, 'exclusiveMaximum' => 2, 'multipleOf' => 0.5], '0.5', '1.5', '0.5'],
+            'negative limits' => [['type' => 'integer', 'minimum' => -7, 'maximum' => -1, 'multipleOf' => 3], '-6', '-3', '3'],
+            'limits that are multiples' => [['type' => 'integer', 'minimum' => -6, 'maximum' => 6, 'multipleOf' => 3], '-6', '6', '3'],
+            'the stricter of each pair of limits' => [['type' => 'integer', 'minimum' => 2, 'exclusiveMinimum' => 4, 'maximum' => 9, 'exclusiveMaximum' => 20], '5', '9', '1'],
+            'the stricter of a pair, the inclusive one' => [['type' => 'number', 'minimum' => 5, 'exclusiveMinimum' => 1], '5', null, 'any'],
+        ];
+    }
 
-        $attributes = $this->inputAttributes($this->row(['type' => 'integer'], []));
-        $this->assertArrayNotHasKey('min', $attributes);
-        $this->assertArrayNotHasKey('max', $attributes);
+    /**
+     * @param array<string, mixed> $property
+     */
+    #[Test]
+    #[DataProvider('provideLimitsOfANumber')]
+    public function shouldLimitANumberToTheValuesOfTheSchema(array $property, ?string $min, ?string $max, string $step): void
+    {
+        $attributes = $this->inputAttributes($this->row($property, []));
+
+        $this->assertSame('number', $attributes['type']);
+        $this->assertSame(
+            ['min' => $min, 'max' => $max, 'step' => $step],
+            ['min' => $attributes['min'] ?? null, 'max' => $attributes['max'] ?? null, 'step' => $attributes['step'] ?? null]
+        );
     }
 
     #[Test]
@@ -985,54 +1016,163 @@ final class WidgetRenderingTest extends TestCase
     }
 
     /**
-     * @return array<string, array{array<string, mixed>, string}>
+     * The limits of the schema as the browser of a slider has to see them: each
+     * value that the slider can take is valid for the schema, the max is a step
+     * of the slider, and the value without data is the middle moved to the
+     * nearest step (the greater one on a tie), as the HTML standard moves it.
+     *
+     * @return array<string, array{array<string, mixed>, array<string, mixed>, string, string, string, string}>
      */
-    public static function provideSlidersWithoutValue(): array
+    public static function provideLimitsOfASlider(): array
     {
         return [
-            'the limits that are the default ones' => [[], '50'],
-            'the limits of the schema' => [['minimum' => 10, 'maximum' => 20], '15'],
-            'a middle that is half and rounds up' => [['minimum' => 0, 'maximum' => 3], '2'],
-            'a middle that is a quarter and rounds down' => [['minimum' => 0, 'maximum' => 2.5], '1'],
+            'the limits that are the default ones' => [[], [], '0', '100', '1', '50'],
+            'the limits of the schema' => [['type' => 'integer', 'minimum' => 10, 'maximum' => 20], [], '10', '20', '1', '15'],
+            'a maximum that is not a step' => [['type' => 'number', 'maximum' => 2.5], [], '0', '2', '1', '1'],
+            'a middle that is a tie' => [['type' => 'number', 'maximum' => 3], [], '0', '3', '1', '2'],
+            'the step of the control' => [['type' => 'integer', 'minimum' => 10, 'maximum' => 20], ['step' => 3], '10', '19', '3', '16'],
+            'the multiples of the schema' => [['type' => 'number', 'minimum' => 10, 'maximum' => 20, 'multipleOf' => 3], [], '12', '18', '3', '15'],
+            'the multiples of a decimal' => [['type' => 'number', 'minimum' => 0, 'maximum' => 1, 'multipleOf' => 0.1], [], '0', '1', '0.1', '0.5'],
+            'the limits of a number with multiples' => [['type' => 'number', 'minimum' => 0.5, 'maximum' => 9.5, 'multipleOf' => 0.5], [], '0.5', '9.5', '0.5', '5'],
+            'an exclusive limit of an integer' => [['type' => 'integer', 'exclusiveMinimum' => 0, 'maximum' => 10], [], '1', '10', '1', '6'],
+            'the exclusive limits of a number' => [['type' => 'number', 'exclusiveMinimum' => 0, 'exclusiveMaximum' => 10], [], '1', '9', '1', '5'],
+            'the limits of the control over the schema' => [['type' => 'number', 'minimum' => 0, 'maximum' => 100], ['min' => 10, 'max' => 20], '10', '20', '1', '15'],
+            'the limits of the control that are zero' => [['type' => 'number', 'minimum' => 5, 'maximum' => 50], ['min' => -10, 'max' => 0], '-10', '0', '1', '-5'],
+            'a step of the control over the multiples' => [['type' => 'integer', 'minimum' => 3, 'multipleOf' => 5], ['step' => 10], '5', '95', '10', '55'],
+            'limits that leave no value' => [['type' => 'integer', 'minimum' => 10, 'maximum' => 11, 'multipleOf' => 3], [], '12', '9', '3', '12'],
         ];
     }
 
     /**
      * @param array<string, mixed> $property
+     * @param array<string, mixed> $control
      */
     #[Test]
-    #[DataProvider('provideSlidersWithoutValue')]
-    public function shouldPutTheSliderWithoutValueInTheMiddleOfItsLimits(array $property, string $expected): void
-    {
+    #[DataProvider('provideLimitsOfASlider')]
+    public function shouldLimitASliderToTheValuesOfTheSchema(
+        array $property,
+        array $control,
+        string $min,
+        string $max,
+        string $step,
+        string $value
+    ): void {
         $attributes = $this->inputAttributes(
-            $this->row(['type' => 'number'] + $property, ['options' => ['widget' => 'slider']])
+            $this->row($property, ['options' => ['widget' => 'slider'] + $control])
         );
 
-        $this->assertSame($expected, $attributes['value']);
+        $this->assertSame(
+            ['min' => $min, 'max' => $max, 'step' => $step, 'value' => $value],
+            ['min' => $attributes['min'], 'max' => $attributes['max'], 'step' => $attributes['step'], 'value' => $attributes['value']]
+        );
+    }
+
+    /**
+     * A range is the same control of HTML as a slider (the slider is how the
+     * browser draws a range): it has the same limits, step and value.
+     *
+     * @param array<string, mixed> $property
+     * @param array<string, mixed> $control
+     */
+    #[Test]
+    #[DataProvider('provideLimitsOfASlider')]
+    public function shouldLimitARangeAsASlider(
+        array $property,
+        array $control,
+        string $min,
+        string $max,
+        string $step,
+        string $value
+    ): void {
+        $attributes = $this->inputAttributes(
+            $this->row($property, ['options' => ['type' => 'range'] + $control])
+        );
+
+        $this->assertSame('range', $attributes['type']);
+        $this->assertSame(
+            ['min' => $min, 'max' => $max, 'step' => $step, 'value' => $value],
+            ['min' => $attributes['min'] ?? null, 'max' => $attributes['max'] ?? null, 'step' => $attributes['step'] ?? null, 'value' => $attributes['value'] ?? null]
+        );
     }
 
     #[Test]
-    public function shouldLimitASliderOfANumberWithTheSchema(): void
+    public function shouldDrawAnArrayWithoutItemsAsATextWithItsJson(): void
     {
-        $attributes = $this->inputAttributes(
-            $this->row(['type' => 'number', 'minimum' => 0.5, 'maximum' => 9.5, 'multipleOf' => 0.5], ['options' => ['widget' => 'slider']])
-        );
+        $html = $this->row(['type' => 'array'], [], [], ['data' => ['field' => ['x', ['a' => 1]]]]);
 
-        $this->assertSame('0.5', $attributes['min']);
-        $this->assertSame('9.5', $attributes['max']);
-        $this->assertSame('0.5', $attributes['step']);
+        $this->assertMatchesRegularExpression('~<input type="text"[^>]*name="field"[^>]*value="\["x",\{"a":1\}\]"~', $html);
+        $this->assertStringNotContainsString('data-collection', $html);
     }
 
     #[Test]
-    public function shouldPutTheSliderWithoutValueInTheMiddleOfTheLimitsOfItsControl(): void
+    public function shouldPutTheRangeInTheValueOfTheDataOfTheField(): void
     {
         $attributes = $this->inputAttributes(
-            $this->row(['type' => 'number'], ['options' => ['widget' => 'slider', 'min' => 10, 'max' => 20]])
+            $this->row(['type' => 'integer'], ['options' => ['type' => 'range']], [], ['data' => ['field' => 0]])
         );
 
-        $this->assertSame('10', $attributes['min']);
-        $this->assertSame('20', $attributes['max']);
-        $this->assertSame('15', $attributes['value']);
+        $this->assertSame('0', $attributes['value']);
+    }
+
+    /**
+     * The value of a range is the one that the browser will have, so that what
+     * the slider and its label show is what the form sends: the browser moves
+     * a number inside the limits and to the nearest step (the greater one on a
+     * tie), and it takes the middle for a value that is not a number.
+     *
+     * @return array<string, array{array<string, mixed>, array<string, mixed>, mixed, string}>
+     */
+    public static function provideValuesOfARange(): array
+    {
+        return [
+            'a value that is a step' => [['type' => 'integer', 'minimum' => 10, 'maximum' => 20], [], 15, '15'],
+            'a decimal of a number without multipleOf' => [['type' => 'number'], [], 2.5, '3'],
+            'a value between the steps of the control' => [['type' => 'integer', 'minimum' => 3, 'multipleOf' => 5], ['step' => 10], 20, '25'],
+            'a value under the min' => [['type' => 'integer'], [], -5, '0'],
+            'a value over the max' => [['type' => 'integer'], [], 150, '100'],
+            'a value over a max that is not a step' => [['type' => 'number', 'maximum' => 2.5], [], 2.4, '2'],
+            'a text that is not a number' => [['type' => 'string'], [], 'abc', '50'],
+            'a text that is a number' => [['type' => 'string'], [], '15', '15'],
+            'a value that is not a scalar' => [['type' => 'integer'], [], [1], '50'],
+            'a decimal that is nearer the lower step' => [['type' => 'number'], ['step' => 2], 0.6, '0'],
+            'a decimal of a decimal step' => [['type' => 'number', 'maximum' => 1, 'multipleOf' => 0.1], [], 0.33, '0.3'],
+            'limits that leave no value' => [['type' => 'integer', 'minimum' => 10, 'maximum' => 11, 'multipleOf' => 3], [], 10, '12'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $property
+     * @param array<string, mixed> $control
+     */
+    #[Test]
+    #[DataProvider('provideValuesOfARange')]
+    public function shouldGiveTheSliderTheValueThatTheBrowserWillHave(
+        array $property,
+        array $control,
+        mixed $value,
+        string $expected
+    ): void {
+        $html = $this->row($property, ['options' => ['widget' => 'slider'] + $control], ['value' => $value]);
+
+        $this->assertSame($expected, $this->inputAttributes($html)['value']);
+        $this->assertMatchesRegularExpression('~<span data-range-value-for="field_field">' . preg_quote($expected, '~') . '</span>~', $html);
+    }
+
+    /**
+     * @param array<string, mixed> $property
+     * @param array<string, mixed> $control
+     */
+    #[Test]
+    #[DataProvider('provideValuesOfARange')]
+    public function shouldGiveTheRangeTheValueThatTheBrowserWillHave(
+        array $property,
+        array $control,
+        mixed $value,
+        string $expected
+    ): void {
+        $html = $this->row($property, ['options' => ['type' => 'range'] + $control], ['value' => $value]);
+
+        $this->assertSame($expected, $this->inputAttributes($html)['value']);
     }
 
     #[Test]
@@ -1070,19 +1210,68 @@ final class WidgetRenderingTest extends TestCase
         $this->assertMatchesRegularExpression('~<label class="form-label[^"]*" for="field_field">\s*Distance\s*</label>~', $html);
     }
 
-    #[Test]
-    public function shouldShowTheErrorMessageOfASliderWithErrors(): void
+    /**
+     * @return array<string, array{int, string}>
+     */
+    public static function provideDataOfASlider(): array
     {
-        $html = $this->row(
-            ['type' => 'integer'],
-            ['options' => ['widget' => 'slider']],
-            ['error_message' => 'Pick a smaller one'],
-            ['errors' => ['field' => ['Bad']]]
-        );
-        $this->assertMatchesRegularExpression('~<div class="invalid-feedback">\s*Pick a smaller one\s*</div>~', $html);
+        return [
+            'a value between the limits' => [30, '30'],
+            'the lowest limit, that is zero' => [0, '0'],
+        ];
+    }
 
-        $valid = $this->row(['type' => 'integer'], ['options' => ['widget' => 'slider']], ['error_message' => 'Pick a smaller one']);
-        $this->assertStringNotContainsString('Pick a smaller one', $valid);
+    #[Test]
+    #[DataProvider('provideDataOfASlider')]
+    public function shouldPutTheSliderInTheValueOfTheDataOfTheField(int $data, string $expected): void
+    {
+        $attributes = $this->inputAttributes(
+            $this->row(['type' => 'integer'], ['options' => ['widget' => 'slider']], [], ['data' => ['field' => $data]])
+        );
+
+        $this->assertSame($expected, $attributes['value']);
+    }
+
+    #[Test]
+    public function shouldPutTheSliderInTheValueOfTheOptionsOverTheDataOfTheField(): void
+    {
+        $attributes = $this->inputAttributes(
+            $this->row(['type' => 'integer'], ['options' => ['widget' => 'slider']], ['value' => 70], ['data' => ['field' => 30]])
+        );
+
+        $this->assertSame('70', $attributes['value']);
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, array<string, mixed>}>
+     */
+    public static function provideWidgetsWithAnErrorMessage(): array
+    {
+        return [
+            'checkboxes' => [['type' => 'array', 'items' => ['enum' => ['a', 'b']]], []],
+            'radio' => [['enum' => ['a', 'b']], ['widget' => 'radio']],
+            'slider' => [['type' => 'integer'], ['widget' => 'slider']],
+        ];
+    }
+
+    /**
+     * The message is not next to an input with `is-invalid`, so it is shown
+     * with `d-block`, as the errors of the row: without it Bootstrap hides it.
+     *
+     * @param array<string, mixed> $property
+     * @param array<string, mixed> $options
+     */
+    #[Test]
+    #[DataProvider('provideWidgetsWithAnErrorMessage')]
+    public function shouldShowTheErrorMessageOfAWidgetWithErrors(array $property, array $options): void
+    {
+        $control = ['options' => $options + ['error_message' => 'Pick another one']];
+
+        $html = $this->row($property, $control, [], ['errors' => ['field' => ['Bad']]]);
+        $this->assertMatchesRegularExpression('~<div class="invalid-feedback d-block">\s*Pick another one\s*</div>~', $html);
+
+        $valid = $this->row($property, $control);
+        $this->assertStringNotContainsString('Pick another one', $valid);
     }
 
     #[Test]

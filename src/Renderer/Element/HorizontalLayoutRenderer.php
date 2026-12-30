@@ -14,10 +14,12 @@ namespace Derafu\Form\Renderer\Element;
 
 use Derafu\Array\ArrayReader;
 use Derafu\Form\Contract\FormInterface;
+use Derafu\Form\Contract\Processor\UiSchemaRuleEvaluatorInterface;
 use Derafu\Form\Contract\Renderer\ElementRendererInterface;
 use Derafu\Form\Contract\UiSchema\HorizontalLayoutInterface;
 use Derafu\Form\Contract\UiSchema\UiSchemaElementInterface;
 use Derafu\Form\Renderer\FormRenderer;
+use Derafu\Form\Renderer\Support\RuleOptions;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException as InvalidArgumentException;
 use Derafu\Value\ValueType;
 
@@ -26,6 +28,16 @@ use Derafu\Value\ValueType;
  */
 final class HorizontalLayoutRenderer implements ElementRendererInterface
 {
+    /**
+     * @param UiSchemaRuleEvaluatorInterface|null $ruleEvaluator The evaluator
+     * of the rules, to draw the layout as its rule says (and the controls that it
+     * contains). Without it the rule is not drawn.
+     */
+    public function __construct(
+        private readonly ?UiSchemaRuleEvaluatorInterface $ruleEvaluator = null,
+    ) {
+    }
+
     /**
      * {@inheritDoc}
      *
@@ -60,6 +72,10 @@ final class HorizontalLayoutRenderer implements ElementRendererInterface
         // passed, and the children do not get them.
         $layoutOptions = array_merge($options, $element->getOptions());
 
+        // The rule of the layout, that applies to the elements inside it.
+        $ruleOptions = RuleOptions::of($element, $form, $this->ruleEvaluator);
+        $childOptions = RuleOptions::forChildren($options, $ruleOptions);
+
         // The options of each child, by its index (`elements_options`): they are
         // passed to the child, and the size and the class of its column are
         // taken from them, before what the child asks for.
@@ -83,7 +99,7 @@ final class HorizontalLayoutRenderer implements ElementRendererInterface
             $elementsHtml[] = $formRenderer->renderElement(
                 $uiElement,
                 $form,
-                array_merge($options, $elementOptions)
+                array_merge($childOptions, $elementOptions)
             );
         }
 
@@ -91,7 +107,7 @@ final class HorizontalLayoutRenderer implements ElementRendererInterface
         $context = [
             'element' => $element,
             'form' => $form,
-            'options' => $layoutOptions,
+            'options' => array_merge($layoutOptions, $ruleOptions),
             'elements_html' => $elementsHtml,
             'columns' => $columns,
         ];

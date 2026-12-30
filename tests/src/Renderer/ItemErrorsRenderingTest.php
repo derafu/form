@@ -59,6 +59,7 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\Derafu\Form\Renderer\FormTemplatePathProvider::class)]
 #[UsesClass(\Derafu\Form\Renderer\FormTwigExtension::class)]
 #[UsesClass(\Derafu\Form\Renderer\Support\InputActionResolver::class)]
+#[UsesClass(\Derafu\Form\Renderer\Support\NumericLimits::class)]
 #[UsesClass(\Derafu\Form\Renderer\Support\RequiredField::class)]
 #[UsesClass(\Derafu\Form\Renderer\WidgetRendererProvider::class)]
 #[UsesClass(\Derafu\Form\Renderer\WidgetRendererRegistry::class)]
@@ -74,6 +75,11 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\Derafu\Form\UiSchema\VerticalLayout::class)]
 #[UsesClass(\Derafu\Form\Widget\Widget::class)]
 #[UsesClass(\Derafu\Form\Widget\WidgetFactory::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\CategorizationRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\GroupRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\HorizontalLayoutRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Support\RuleOptions::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\LabelRenderer::class)]
 final class ItemErrorsRenderingTest extends TestCase
 {
     /**
@@ -236,6 +242,20 @@ final class ItemErrorsRenderingTest extends TestCase
 
         $this->assertMatchesRegularExpression('#name="field\[1\]" class="form-control is-invalid"[^>]*>\s*<div class="invalid-feedback d-block">#', $html);
         $this->assertSame(['Too short.'], $this->errorBlocks($html));
+    }
+
+    #[Test]
+    public function aCollectionOfObjectsWithoutPropertiesShowsTheErrorsOfEachObjectBelowIt(): void
+    {
+        $html = $this->row(
+            ['type' => 'array', 'items' => ['type' => 'object']],
+            [],
+            [['a' => 1], '{"b":'],
+            ['field.1' => ['Invalid JSON.']]
+        );
+
+        $this->assertMatchesRegularExpression('#name="field\[1\]" class="form-control is-invalid"[^>]*>\s*<div class="invalid-feedback d-block">#', $html);
+        $this->assertSame(['Invalid JSON.'], $this->errorBlocks($html));
     }
 
     #[Test]

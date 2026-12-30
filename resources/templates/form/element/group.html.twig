@@ -2,6 +2,8 @@
    This template renders a group as a Bootstrap 5 card.
    It assumes that the 'element' variable is available and contains the group object.
    The 'elements_html' variable contains the array of already rendered elements.
+   A group with a rule carries it for the script (data-rule), and it is marked (data-rule-inactive) and, if its rule
+   hides it, hidden when its rule is not active.
 #}
 
 {% set group_attr = options.group_attr|default({}) %}
@@ -13,6 +15,9 @@
 {% if group_attr.class is defined %}
     {% set group_class = group_class ~ ' ' ~ group_attr.class %}
 {% endif %}
+{% if options.rule_initially_hidden|default(false) %}
+    {% set group_class = group_class ~ ' d-none' %}
+{% endif %}
 
 {# Get attributes for collapse options. #}
 {% set collapsible = options.collapsible|default(false) %}
@@ -20,7 +25,7 @@
 {% set card_id = element.getId() ~ '-card' %}
 {% set collapse_id = element.getId() ~ '-collapse' %}
 
-<div class="{{ group_class }}" id="{{ card_id }}">
+<div class="{{ group_class }}" id="{{ card_id }}"{% if options.rule is defined and options.rule is not null %} data-rule="{{ options.rule|json_encode }}"{% if options.rule_initially_inactive|default(false) %} data-rule-inactive{% endif %}{% endif %}>
     {% if element.getLabel is defined and element.getLabel %}
         <div class="{{ header_class }}">
             {% if collapsible %}

@@ -545,26 +545,47 @@ final class FormRulesResolverTest extends TestCase
     }
 
     // -------------------------------------------------------------------------
-    // Editor control
+    // Control of a type that is not known
     // -------------------------------------------------------------------------
 
-    public function testEditorControlAddsStripTagsTransform(): void
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function provideControlTypesThatAreNotKnown(): array
     {
-        $form = $this->formWith('content', ['type' => 'string'], ['type' => 'editor']);
-        $this->resolver->resolve($form);
-        $rules = $form->getRules();
-
-        $this->assertContains('strip_tags', $rules->getTransformRules('content'));
+        return [
+            'editor (the HTML editor is a widget class)' => ['editor'],
+            'a type that does not exist' => ['nope'],
+        ];
     }
 
-    public function testEditorControlKeepsCastAndSanitize(): void
+    #[DataProvider('provideControlTypesThatAreNotKnown')]
+    public function testAControlOfATypeThatIsNotKnownHasTheRulesOfItsSchema(string $type): void
     {
-        $form = $this->formWith('content', ['type' => 'string'], ['type' => 'editor']);
-        $this->resolver->resolve($form);
+        $schema = ['type' => 'string', 'maxLength' => 10];
+        $withType = $this->formWith('content', $schema, ['type' => $type]);
+        $this->resolver->resolve($withType);
+        $withoutType = $this->formWith('content', $schema);
+        $this->resolver->resolve($withoutType);
+
+        $this->assertSame($this->rulesOf($withoutType, 'content'), $this->rulesOf($withType, 'content'));
+    }
+
+    /**
+     * The resolved rules of a field, of the four steps.
+     *
+     * @return array{cast: string|null, transform: array<int, string>, sanitize: array<int, string>, validate: array<int, string>}
+     */
+    private function rulesOf(Form $form, string $field): array
+    {
         $rules = $form->getRules();
 
-        $this->assertSame('string', $rules->getCastRule('content'));
-        $this->assertContains('trim', $rules->getSanitizeRules('content'));
+        return [
+            'cast' => $rules->getCastRule($field),
+            'transform' => $rules->getTransformRules($field),
+            'sanitize' => $rules->getSanitizeRules($field),
+            'validate' => $rules->getValidateRules($field),
+        ];
     }
 
     // -------------------------------------------------------------------------

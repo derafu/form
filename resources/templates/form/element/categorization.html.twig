@@ -1,6 +1,10 @@
 {#
    This template renders a categorization element (tabs) of Bootstrap 5.
    It supports horizontal tabs (by default) and vertical tabs (stacked).
+   The 'categories_rules' variable has the options of the rule of each category, and 'active_index' the category whose
+   tab is open: the first one that is shown. A categorization or a category with a rule carries it for the script
+   (data-rule, in the panel of the category), and it is marked (data-rule-inactive) and, if its rule hides it, hidden
+   when its rule is not active: the tab of a hidden category is hidden too.
 #}
 
 {% set categorization_attr = options.categorization_attr|default({}) %}
@@ -12,17 +16,21 @@
 {% if categorization_attr.class is defined %}
     {% set categorization_class = categorization_class ~ ' ' ~ categorization_attr.class %}
 {% endif %}
+{% if options.rule_initially_hidden|default(false) %}
+    {% set categorization_class = categorization_class ~ ' d-none' %}
+{% endif %}
 
-<div class="{{ categorization_class }}">
+<div class="{{ categorization_class }}"{% if options.rule is defined and options.rule is not null %} data-rule="{{ options.rule|json_encode }}"{% if options.rule_initially_inactive|default(false) %} data-rule-inactive{% endif %}{% endif %}>
     {% if tab_style == 'vertical' %}
         {# Vertical tabs. #}
         <div class="d-flex align-items-start">
             <div class="nav flex-column nav-pills me-3 col-md-{{ vertical_col_width }}" id="{{ element.getId() }}-tabs" role="tablist">
                 {% for i, category in categories %}
-                    {% set active = i == 0 ? ' active' : '' %}
-                    <button class="nav-link{{ active }}" id="{{ category.getId() }}-tab" data-bs-toggle="pill"
+                    {% set active = i == active_index ? ' active' : '' %}
+                    {% set hidden = (categories_rules[i].rule_initially_hidden|default(false)) ? ' d-none' : '' %}
+                    <button class="nav-link{{ active }}{{ hidden }}" id="{{ category.getId() }}-tab" data-bs-toggle="pill"
                             data-bs-target="#{{ category.getId() }}" type="button" role="tab"
-                            aria-controls="{{ category.getId() }}" aria-selected="{{ i == 0 ? 'true' : 'false' }}">
+                            aria-controls="{{ category.getId() }}" aria-selected="{{ i == active_index ? 'true' : 'false' }}">
                         {% if category.getIcon is defined and category.getIcon %}
                             <i class="{{ category.getIcon }} me-2"></i>
                         {% endif %}
@@ -32,9 +40,11 @@
             </div>
             <div class="tab-content col-md-{{ 12 - vertical_col_width }}">
                 {% for i, category in categories %}
-                    {% set active = i == 0 ? ' show active' : '' %}
-                    <div class="tab-pane fade{{ active }}" id="{{ category.getId() }}" role="tabpanel"
-                         aria-labelledby="{{ category.getId() }}-tab">
+                    {% set active = i == active_index ? ' show active' : '' %}
+                    {% set category_rule = categories_rules[i]|default({}) %}
+                    {% set hidden = (category_rule.rule_initially_hidden|default(false)) ? ' d-none' : '' %}
+                    <div class="tab-pane fade{{ active }}{{ hidden }}" id="{{ category.getId() }}" role="tabpanel"
+                         aria-labelledby="{{ category.getId() }}-tab"{% if category_rule.rule is defined and category_rule.rule is not null %} data-rule="{{ category_rule.rule|json_encode }}"{% if category_rule.rule_initially_inactive|default(false) %} data-rule-inactive{% endif %}{% endif %}>
                         {{ categories_html[i]|default('')|raw }}
                     </div>
                 {% endfor %}
@@ -44,11 +54,12 @@
         {# Horizontal tabs (by default). #}
         <ul class="nav nav-tabs" id="{{ element.getId() }}-tabs" role="tablist">
             {% for i, category in categories %}
-                {% set active = i == 0 ? ' active' : '' %}
-                <li class="nav-item" role="presentation">
+                {% set active = i == active_index ? ' active' : '' %}
+                {% set hidden = (categories_rules[i].rule_initially_hidden|default(false)) ? ' d-none' : '' %}
+                <li class="nav-item{{ hidden }}" role="presentation">
                     <button class="nav-link{{ active }}" id="{{ category.getId() }}-tab" data-bs-toggle="tab"
                             data-bs-target="#{{ category.getId() }}" type="button" role="tab"
-                            aria-controls="{{ category.getId() }}" aria-selected="{{ i == 0 ? 'true' : 'false' }}">
+                            aria-controls="{{ category.getId() }}" aria-selected="{{ i == active_index ? 'true' : 'false' }}">
                         {% if category.getIcon is defined and category.getIcon %}
                             <i class="{{ category.getIcon }} me-2"></i>
                         {% endif %}
@@ -59,9 +70,11 @@
         </ul>
         <div class="tab-content pt-3">
             {% for i, category in categories %}
-                {% set active = i == 0 ? ' show active' : '' %}
-                <div class="tab-pane fade{{ active }}" id="{{ category.getId() }}" role="tabpanel"
-                     aria-labelledby="{{ category.getId() }}-tab">
+                {% set active = i == active_index ? ' show active' : '' %}
+                {% set category_rule = categories_rules[i]|default({}) %}
+                {% set hidden = (category_rule.rule_initially_hidden|default(false)) ? ' d-none' : '' %}
+                <div class="tab-pane fade{{ active }}{{ hidden }}" id="{{ category.getId() }}" role="tabpanel"
+                     aria-labelledby="{{ category.getId() }}-tab"{% if category_rule.rule is defined and category_rule.rule is not null %} data-rule="{{ category_rule.rule|json_encode }}"{% if category_rule.rule_initially_inactive|default(false) %} data-rule-inactive{% endif %}{% endif %}>
                     {{ categories_html[i]|default('')|raw }}
                 </div>
             {% endfor %}

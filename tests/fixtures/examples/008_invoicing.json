@@ -470,15 +470,15 @@
         },
         "data": {
             "header": {
-                "id": "",
+                "id": "INV-2025-001",
                 "issueDate": "2025-03-01",
                 "dueDate": "2025-03-10",
                 "documentCurrencyCode": "EUR",
                 "note": ""
             },
             "accountingSupplierParty": {
-                "name": "",
-                "taxId": "",
+                "name": "Derafu SpA",
+                "taxId": "76192083-9",
                 "address": {
                     "streetName": "",
                     "cityName": "",
@@ -492,8 +492,8 @@
                 }
             },
             "accountingCustomerParty": {
-                "name": "",
-                "taxId": "",
+                "name": "Cliente Ejemplo Ltda.",
+                "taxId": "96790240-3",
                 "address": {
                     "streetName": "",
                     "cityName": "",
@@ -511,16 +511,16 @@
                     "description": "Form Generation Service",
                     "quantity": 1,
                     "unitCode": "UN",
-                    "priceAmount": 0,
+                    "priceAmount": 100,
                     "taxPercent": 22,
-                    "lineExtensionAmount": 0
+                    "lineExtensionAmount": 100
                 }
             ],
             "legalMonetaryTotal": {
-                "lineExtensionAmount": 0,
-                "taxExclusiveAmount": 0,
-                "taxInclusiveAmount": 0,
-                "payableAmount": 0
+                "lineExtensionAmount": 100,
+                "taxExclusiveAmount": 22,
+                "taxInclusiveAmount": 122,
+                "payableAmount": 122
             }
         }
     }

@@ -16,7 +16,6 @@ use Derafu\Array\ArrayReader;
 use Derafu\Form\Contract\UiSchema\UiSchemaElementInterface;
 use Derafu\Form\Contract\UiSchema\UiSchemaRuleInterface;
 use Derafu\Form\UiSchema\UiSchemaElementDefinition;
-use Derafu\Form\UiSchema\UiSchemaRule;
 use Derafu\Support\JsonSerializer;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException as InvalidArgumentException;
 
@@ -43,12 +42,15 @@ abstract class AbstractUiSchemaElement implements UiSchemaElementInterface
     /**
      * Creates a new UI Element from its definition.
      *
-     * @param array<string, mixed> $definition
+     * @param array<string, mixed>|UiSchemaElementDefinition $definition The
+     * definition, as an array or already validated.
      * @throws InvalidArgumentException If a known key has a wrong type.
      */
-    public function __construct(array $definition)
+    public function __construct(array|UiSchemaElementDefinition $definition)
     {
-        $this->definition = UiSchemaElementDefinition::fromArray($definition);
+        $this->definition = $definition instanceof UiSchemaElementDefinition
+            ? $definition
+            : UiSchemaElementDefinition::fromArray($definition);
     }
 
     /**
@@ -80,9 +82,7 @@ abstract class AbstractUiSchemaElement implements UiSchemaElementInterface
      */
     public function getRule(): ?UiSchemaRuleInterface
     {
-        $rule = $this->definition->rule;
-
-        return $rule !== null ? UiSchemaRule::fromArray($rule) : null;
+        return $this->definition->rule;
     }
 
     /**

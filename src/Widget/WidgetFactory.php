@@ -111,7 +111,9 @@ final class WidgetFactory implements WidgetFactoryInterface
             if ($control->getControlType() === 'slider') {
                 return 'slider';
             }
-            // Check if range widget is explicitly requested (alias for slider).
+            // Check if range widget is explicitly requested: the same control
+            // as the slider (an input of type range), without the label of
+            // its value.
             if ($control->getControlType() === 'range') {
                 return 'range';
             }
@@ -122,6 +124,11 @@ final class WidgetFactory implements WidgetFactoryInterface
             // A list of texts that is written as chips.
             if ($control->getControlType() === 'chips') {
                 return 'chips';
+            }
+            // An array without items has no schema to draw each item with: it
+            // is a text with its JSON, as an object without properties is.
+            if ($property instanceof ArraySchemaInterface && $property->getItems() === null) {
+                return 'text';
             }
             if (
                 $property instanceof ArraySchemaInterface

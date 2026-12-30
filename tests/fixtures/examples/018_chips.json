@@ -71,7 +71,8 @@
         },
         "data": {
             "tags": ["php", "json", "forms"],
-            "keywords": ["schema", "validation"]
+            "keywords": ["schema", "validation"],
+            "topics": ["forms"]
         }
     }
 }

@@ -47,7 +47,8 @@
         "nikic/php-parser": "^5.10",
         "symfony/dependency-injection": "^8.2",
         "symfony/config": "^8.2",
-        "infection/infection": "^0.35.15"
+        "infection/infection": "^0.35.15",
+        "guzzlehttp/psr7": "^3.8"
     },
     "suggest": {
         "symfony/yaml": "Required to use Derafu\\Form\\Loader\\YamlFormLoader for loading form definitions from .form.yaml files, and by Derafu\\Form\\Lint\\FormTranslationAudit to read YAML definitions.",

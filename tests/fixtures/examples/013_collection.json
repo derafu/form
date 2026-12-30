@@ -90,7 +90,8 @@
                                 "type": "number",
                                 "title": "Discount %",
                                 "minimum": 0,
-                                "maximum": 100
+                                "maximum": 100,
+                                "default": 0
                             },
                             "notes": {
                                 "type": "string",
@@ -129,6 +130,13 @@
                             "isPrimary": {
                                 "type": "boolean",
                                 "title": "Primary contact"
+                            },
+                            "labels": {
+                                "type": "array",
+                                "title": "Labels",
+                                "items": {
+                                    "type": "string"
+                                }
                             }
                         },
                         "required": ["name", "email"]
@@ -207,7 +215,10 @@
                                                 },
                                                 {
                                                     "type": "Control",
-                                                    "scope": "#/properties/discount"
+                                                    "scope": "#/properties/discount",
+                                                    "options": {
+                                                        "type": "slider"
+                                                    }
                                                 }
                                             ]
                                         },
@@ -264,6 +275,13 @@
                                                     "scope": "#/properties/isPrimary"
                                                 }
                                             ]
+                                        },
+                                        {
+                                            "type": "Control",
+                                            "scope": "#/properties/labels",
+                                            "options": {
+                                                "type": "chips"
+                                            }
                                         }
                                     ]
                                 }
@@ -308,7 +326,8 @@
                     "email": "john@example.com",
                     "phone": "+1-555-0100",
                     "type": "work",
-                    "isPrimary": true
+                    "isPrimary": true,
+                    "labels": ["supplier", "billing"]
                 },
                 {
                     "name": "Jane Smith",

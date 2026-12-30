@@ -16,12 +16,18 @@ use Derafu\Form\Renderer\Element\ControlRenderer;
 use Derafu\Form\Renderer\ElementRendererProvider;
 use Derafu\Form\Renderer\Support\InputActionResolver;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\UsesClass;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
 
 #[CoversClass(ElementRendererProvider::class)]
 #[CoversClass(ControlRenderer::class)]
 #[CoversClass(InputActionResolver::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\CategorizationRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\GroupRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\HorizontalLayoutRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\VerticalLayoutRenderer::class)]
+#[UsesClass(\Derafu\Form\Renderer\Element\LabelRenderer::class)]
 final class ElementRendererProviderTest extends TestCase
 {
     public function testForwardsTheGivenActionResolverToTheControlRenderer(): void

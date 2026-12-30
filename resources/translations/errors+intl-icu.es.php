@@ -128,6 +128,8 @@ return [
         'La opción "renderer" en CollectionWidgetRenderer debe ser una instancia de FormRendererInterface.',
     'CollectionWidgetRenderer requires an ArraySchemaInterface property.' =>
         'CollectionWidgetRenderer requiere una propiedad ArraySchemaInterface.',
+    'The "{key}" of the field "{name}" must be greater than 0, {value} given.' =>
+        'El "{key}" del campo "{name}" debe ser mayor que 0, se recibió {value}.',
     'The "renderer" option in InputWidgetRenderer must be an instance of FormRendererInterface.' =>
         'La opción "renderer" en InputWidgetRenderer debe ser una instancia de FormRendererInterface.',
     'The "renderer" option in RadioWidgetRenderer must be an instance of FormRendererInterface.' =>

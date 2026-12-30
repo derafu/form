@@ -20,7 +20,7 @@ use Derafu\Form\Contract\Renderer\FormRendererInterface;
 use Derafu\Form\Contract\UiSchema\ControlInterface;
 use Derafu\Form\Contract\UiSchema\UiSchemaElementInterface;
 use Derafu\Form\Renderer\Support\InputActionResolver;
-use Derafu\Form\UiSchema\UiSchemaRuleEffect;
+use Derafu\Form\Renderer\Support\RuleOptions;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException as InvalidArgumentException;
 use Derafu\Value\ValueType;
 
@@ -33,8 +33,11 @@ use Derafu\Value\ValueType;
  * control's rule against the form's current data to determine the initial
  * visibility and disabled state of the field:
  *
- *   - SHOW / HIDE rules → adds Bootstrap's "d-none" class when initially hidden.
- *   - ENABLE / DISABLE rules → adds "disabled" attribute when initially disabled.
+ *   - A rule that is not active marks the row ("data-rule-inactive") and
+ *     disables the field; a SHOW / HIDE rule also hides the row (Bootstrap's
+ *     "d-none" class).
+ *   - The field is disabled too when it is inside an element (a layout, a
+ *     group, a category...) whose rule is not active.
  *
  * The rule is serialised as a "data-rule" attribute so that client-side JS
  * can react to field changes without a full page reload.
@@ -109,36 +112,17 @@ final class ControlRenderer implements ElementRendererInterface
             ArrayReader::fromArray($fieldOptions)->getBool($key);
         }
 
-        // Evaluate initial rule state when an evaluator is available.
-        $rule = $element->getRule();
-        if ($rule !== null && $this->ruleEvaluator !== null) {
-            $data = $form->getData()?->all() ?? [];
-            $initiallyActive = $this->ruleEvaluator->isActive($rule, $data);
-
-            // Expose the rule definition so client-side JS can evaluate
-            // subsequent changes without a page reload.
-            $fieldOptions['rule'] = $rule->toArray();
-
-            $effect = $rule->getEffect();
-
-            // SHOW / HIDE → visibility rule.
-            if (
-                !$initiallyActive
-                && ($effect === UiSchemaRuleEffect::SHOW || $effect === UiSchemaRuleEffect::HIDE)
-            ) {
-                $fieldOptions['rule_initially_hidden'] = true;
-            }
-
-            // Controls of a field that is not active (hidden or not editable)
-            // are disabled: they are not validated nor submitted, as the
-            // script of the rules leaves them when the state changes.
-            // Pass disabled via options['attr'] so every widget renderer picks
-            // it up through their final array_merge($attrs, $options['attr']).
-            if (!$initiallyActive) {
-                $attr = ArrayReader::fromArray($fieldOptions)->getMapOf('attr', ValueType::scalar()) ?? [];
-                $attr['disabled'] = true;
-                $fieldOptions['attr'] = $attr;
-            }
+        // The rule of the control: the control carries it for the script, it is
+        // hidden when its rule hides it, and its controls are disabled when its
+        // rule or the one of an element that contains it is not active, so that
+        // they are not validated nor submitted, as the script of the rules
+        // leaves them when the state changes. The disabled attribute goes in
+        // options['attr'], that every widget renderer takes.
+        $fieldOptions = array_merge($fieldOptions, RuleOptions::of($element, $form, $this->ruleEvaluator));
+        if (RuleOptions::disables($fieldOptions)) {
+            $attr = ArrayReader::fromArray($fieldOptions)->getMapOf('attr', ValueType::scalar()) ?? [];
+            $attr['disabled'] = true;
+            $fieldOptions['attr'] = $attr;
         }
 
         // A password widget gets a show/hide toggle by default, unless the

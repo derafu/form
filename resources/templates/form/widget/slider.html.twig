@@ -4,28 +4,12 @@
    kept up to date by the script of the widget (range-input.js).
 #}
 <div class="slider-group mb-3{% if has_errors %} is-invalid{% endif %}">
-    {# The class of the input (with the one of the state and the extra one) comes in the attrs. #}
+    {# The attrs have the class of the input (with the one of the state and the
+       extra one), and its min, max, step and value. #}
     {% set slider_attrs = attrs|merge({
         'id': name ~ '_field',
         'type': 'range'
     }) %}
-
-    {# Set default min/max if not provided #}
-    {% if not slider_attrs.min is defined %}
-        {% set slider_attrs = slider_attrs|merge({'min': '0'}) %}
-    {% endif %}
-    {% if not slider_attrs.max is defined %}
-        {% set slider_attrs = slider_attrs|merge({'max': '100'}) %}
-    {% endif %}
-
-    {# Set current value #}
-    {% if value is defined and value is not empty %}
-        {% set slider_attrs = slider_attrs|merge({'value': value}) %}
-    {% else %}
-        {# Default to middle value if no value set #}
-        {% set default_value = ((slider_attrs.max|number_format + slider_attrs.min|number_format) / 2)|round %}
-        {% set slider_attrs = slider_attrs|merge({'value': default_value}) %}
-    {% endif %}
 
     {# Generate the HTML attributes string #}
     {% set attr_string = '' %}
@@ -55,7 +39,7 @@
     </div>
 
     {% if has_errors and options.error_message is defined %}
-        <div class="invalid-feedback">
+        <div class="invalid-feedback d-block">
             {{ options.error_message }}
         </div>
     {% endif %}

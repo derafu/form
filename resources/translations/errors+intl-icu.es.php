@@ -82,6 +82,8 @@ return [
         'Una definición de UiSchemaCompositeCondition requiere un arreglo "conditions" no vacío.',
     'The value or the title of a choice must be a string, a number or a boolean, {given} given.' =>
         'El valor o el título de una opción debe ser un string, un número o un booleano, se entregó {given}.',
+    'The "{option}" option of the control "{scope}" is only for image controls.' =>
+        'La opción "{option}" del control "{scope}" es solo de los controles de imagen.',
     'The "widget" option of the control "{scope}" must be a string, {given} given.' =>
         'La opción "widget" del control "{scope}" debe ser un string, se entregó {given}.',
     'The type "{type}" of the control "{scope}" is not a type of an input.' =>

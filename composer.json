@@ -51,6 +51,7 @@
         "guzzlehttp/psr7": "^3.8"
     },
     "suggest": {
+        "ext-gd": "Required by the option whole of the image controls (the rule image of derafu/data-processor opens the image).",
         "symfony/yaml": "Required to use Derafu\\Form\\Loader\\YamlFormLoader for loading form definitions from .form.yaml files, and by Derafu\\Form\\Lint\\FormTranslationAudit to read YAML definitions.",
         "nikic/php-parser": "Required by the tests of the messages of the package (Derafu\\Translation\\Lint reads the code), and by Derafu\\Form\\Lint\\FormTranslationAudit (reads PHP form definitions).",
         "phpunit/phpunit": "To check with Derafu\\Form\\Testing that the tests of a project send every form and break every rule of its fields (PHPUnit 13.5 or later)."

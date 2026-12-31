@@ -37,6 +37,7 @@ use Derafu\Form\UiSchema\UiSchemaElementDefinition;
 use Derafu\Form\UiSchema\VerticalLayout;
 use Derafu\Form\Widget\Widget;
 use Derafu\Form\Widget\WidgetFactory;
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -1132,6 +1133,48 @@ final class FormRulesResolverTest extends TestCase
 
     /**
      * @param array<string, mixed> $options
+     */
+    #[DataProvider('invalidUploadOptionsProvider')]
+    public function testUploadControlOptionThatIsNotValidIsAnError(array $options, string $message): void
+    {
+        $form = $this->formWithRules(
+            ['document' => ['type' => 'string']],
+            [['type' => 'Control', 'scope' => '#/properties/document', 'options' => $options]],
+            []
+        );
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+
+        $this->resolver->resolve($form);
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, string}>
+     */
+    public static function invalidUploadOptionsProvider(): array
+    {
+        $type = static fn (string $option, string $expected, string $given): string
+            => 'The key "' . $option . '" of #/properties/document must be of type ' . $expected . ', ' . $given . ' given.';
+        $onlyImage = static fn (string $option): string
+            => 'The "' . $option . '" option of the control "#/properties/document" is only for image controls.';
+
+        return [
+            'minimum size as a boolean' => [['type' => 'file', 'min_size' => true], $type('min_size', 'string|int', 'bool')],
+            'maximum size as a list' => [['type' => 'file', 'max_size' => ['2M']], $type('max_size', 'string|int', 'array')],
+            'minimum size of zero with decimals' => [['type' => 'file', 'accept' => '.pdf', 'min_size' => 0.0], $type('min_size', 'string|int', 'float')],
+            'maximum size with decimals' => [['type' => 'image', 'max_size' => 1.5], $type('max_size', 'string|int', 'float')],
+            'most pixels as a boolean' => [['type' => 'image', 'max_pixels' => true], $type('max_pixels', 'string|int', 'bool')],
+            'most pixels with decimals' => [['type' => 'image', 'max_pixels' => 1.5], $type('max_pixels', 'string|int', 'float')],
+            'whole as a number' => [['type' => 'image', 'max_pixels' => 6, 'whole' => 1], $type('whole', 'bool', 'int')],
+            'whole as a text' => [['type' => 'image', 'max_pixels' => 6, 'whole' => 'yes'], $type('whole', 'bool', 'string')],
+            'most pixels of a file' => [['type' => 'file', 'max_pixels' => 6], $onlyImage('max_pixels')],
+            'whole of a file' => [['type' => 'file', 'whole' => false], $onlyImage('whole')],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $options
      * @param list<string> $explicit
      * @param list<string> $expected
      */
@@ -1229,8 +1272,19 @@ final class FormRulesResolverTest extends TestCase
             'file without options' => [['type' => 'file'], ['file']],
             'maximum size' => [['type' => 'file', 'max_size' => '2M'], ['file:max_size=2M']],
             'both sizes' => [['type' => 'file', 'min_size' => 0, 'max_size' => '2M'], ['file:max_size=2M,min_size=0']],
-            'sizes that are not text or integers' => [['type' => 'file', 'min_size' => true, 'max_size' => ['2M']], ['file']],
+            'sizes in null' => [['type' => 'file', 'min_size' => null, 'max_size' => null], ['file']],
             'image control' => [['type' => 'image', 'max_size' => 1024], ['image:max_size=1024']],
+            'image with the most pixels' => [['type' => 'image', 'max_pixels' => 25000000], ['image:max_pixels=25000000']],
+            'image with the most pixels as a text' => [['type' => 'image', 'max_pixels' => '25000000'], ['image:max_pixels=25000000']],
+            'image that is opened whole' => [
+                ['type' => 'image', 'max_size' => '1M', 'max_pixels' => 6, 'whole' => true],
+                ['image:max_size=1M,max_pixels=6,whole'],
+            ],
+            'image that is not opened whole' => [['type' => 'image', 'max_pixels' => 6, 'whole' => false], ['image:max_pixels=6']],
+            // The rule says that `whole` needs `max_pixels` when the file is validated.
+            'image opened whole without the most pixels' => [['type' => 'image', 'whole' => true], ['image:whole']],
+            'image options in null' => [['type' => 'image', 'max_pixels' => null, 'whole' => null], ['image']],
+            'file with the image options in null' => [['type' => 'file', 'max_pixels' => null, 'whole' => null], ['file']],
             'accept with a type' => [['type' => 'file', 'accept' => 'application/pdf'], ['file', 'mimetype:application/pdf']],
             'accept with an extension' => [['type' => 'file', 'accept' => '.pdf'], ['file', 'mimetype:' . $pdf]],
             'accept with several' => [
@@ -1245,10 +1299,6 @@ final class FormRulesResolverTest extends TestCase
             'accept with an empty element between two types' => [
                 ['type' => 'file', 'accept' => 'image/png,,image/gif'],
                 ['file', 'mimetype:image/png,image/gif'],
-            ],
-            'accept and a minimum size that is not text or an integer' => [
-                ['type' => 'file', 'accept' => '.pdf', 'min_size' => 0.0],
-                ['file', 'mimetype:' . $pdf],
             ],
             'accept that is empty' => [['type' => 'file', 'accept' => ' , '], ['file']],
             'accept that is not text' => [['type' => 'file', 'accept' => ['.pdf']], ['file']],

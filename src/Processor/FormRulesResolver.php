@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace Derafu\Form\Processor;
 
+use Derafu\Array\ArrayReader;
 use Derafu\DataProcessor\RuleSet;
 use Derafu\File\ByteSize;
 use Derafu\File\Mime;
@@ -28,6 +29,8 @@ use Derafu\Form\Contract\Schema\PropertySchemaInterface;
 use Derafu\Form\Contract\Schema\StringSchemaInterface;
 use Derafu\Form\Contract\UiSchema\ControlInterface;
 use Derafu\Form\Schema\Pattern;
+use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException as InvalidArgumentException;
+use Derafu\Value\ValueType;
 
 /**
  * Resolves the complete, merged processing rules for every field in a form.
@@ -731,28 +734,58 @@ final class FormRulesResolver implements FormRulesResolverInterface
     /**
      * Resolves the rules of an upload control (`file` or `image`).
      *
-     * The rule of the control has the size limits that the control says. The
-     * types of files are the union of the ones that the control offers
-     * (`accept`) and the ones of the rule `mimetype` that is written in the
-     * `rules` of the form, and an empty file has the type of an empty file if
-     * the control accepts it (`min_size` is 0).
+     * The rule of the control has the size limits that the control says
+     * (`max_size` and `min_size`, a text or an integer), and the one of an
+     * image control also the most pixels (`max_pixels`, a text or an integer)
+     * and whether the image is opened whole (`whole`, a boolean). The values
+     * are given to the rule as they are written, and the rule says whether they
+     * are valid when the file is validated. The types of files are the union of
+     * the ones that the control offers (`accept`) and the ones of the rule
+     * `mimetype` that is written in the `rules` of the form, and an empty file
+     * has the type of an empty file if the control accepts it (`min_size` is 0).
      *
      * @param ControlInterface $control The upload control.
      * @param RuleSet $additionalRules The extra rules from the form's 'rules' section.
      * @return RuleSet The rules of the field.
+     * @throws InvalidArgumentException If an option is not of its type, or a
+     * file control has an option of the images.
      */
     private function resolveUploadRules(ControlInterface $control, RuleSet $additionalRules): RuleSet
     {
         $type = (string) $control->getControlType();
         $options = $control->getOptions();
+        $reader = ArrayReader::fromArray($options, $control->getScope());
+        $number = ValueType::oneOf(ValueType::string(), ValueType::int());
 
         $parameters = [];
+        $sizes = [];
         foreach (['max_size', 'min_size'] as $option) {
-            $size = $options[$option] ?? null;
-            if (is_int($size) || is_string($size)) {
-                $parameters[] = $option . '=' . $size;
+            $sizes[$option] = $reader->get($option, $number);
+            if ($sizes[$option] !== null) {
+                $parameters[] = $option . '=' . $sizes[$option];
             }
         }
+
+        if ($type === 'image') {
+            $pixels = $reader->get('max_pixels', $number);
+            if ($pixels !== null) {
+                $parameters[] = 'max_pixels=' . $pixels;
+            }
+            if ($reader->get('whole', ValueType::bool()) === true) {
+                $parameters[] = 'whole';
+            }
+        } else {
+            foreach (['max_pixels', 'whole'] as $option) {
+                if (isset($options[$option])) {
+                    throw new InvalidArgumentException([
+                        'The "{option}" option of the control "{scope}" is only for image controls.',
+                        'option' => $option,
+                        'scope' => $control->getScope(),
+                    ]);
+                }
+            }
+        }
+
         $validate = [$parameters === [] ? $type : $type . ':' . implode(',', $parameters)];
 
         // The `mimetype` that was written is not another rule: its types are
@@ -780,8 +813,7 @@ final class FormRulesResolver implements FormRulesResolverInterface
         $types = array_values(array_unique($types));
 
         if ($types !== []) {
-            $minSize = $options['min_size'] ?? null;
-            if ((is_int($minSize) || is_string($minSize)) && ByteSize::parse((string) $minSize) === 0) {
+            if ($sizes['min_size'] !== null && ByteSize::parse((string) $sizes['min_size']) === 0) {
                 $types[] = 'application/x-empty';
             }
             $validate[] = 'mimetype:' . implode(',', array_unique($types));

@@ -19,6 +19,7 @@ use Derafu\Form\Renderer\Widget\InputWidgetRenderer;
 use Derafu\Form\Schema\PropertyDefinition;
 use Derafu\Form\UiSchema\UiSchemaElementDefinition;
 use Derafu\TestsForm\Fixture\FormTestContainer;
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\UsesClass;
@@ -163,13 +164,34 @@ final class FileAcceptAttributeTest extends TestCase
     }
 
     #[Test]
-    public function aSizeThatIsNotValidIsNotAnAttribute(): void
+    public function aSizeThatIsNotASizeIsNotAnAttribute(): void
     {
-        foreach (['big', -1, true, ['2M']] as $size) {
+        // The rule of the file says that the size is not valid when the file is validated.
+        foreach (['big', -1] as $size) {
             $input = $this->input(['min_size' => $size, 'max_size' => $size]);
 
             $this->assertStringNotContainsString('data-min-size', $input);
             $this->assertStringNotContainsString('data-max-size', $input);
+        }
+    }
+
+    #[Test]
+    public function aSizeThatIsNotATextOrAnIntegerIsAnError(): void
+    {
+        $cases = [
+            'min_size' => [true, 'bool'],
+            'max_size' => [['2M'], 'array'],
+        ];
+        foreach ($cases as $option => [$size, $given]) {
+            try {
+                $this->input([$option => $size]);
+                $this->fail('The option ' . $option . ' must be a text or an integer.');
+            } catch (InvalidArgumentException $e) {
+                $this->assertSame(
+                    'The key "' . $option . '" of #/properties/document must be of type string|int, ' . $given . ' given.',
+                    $e->getMessage()
+                );
+            }
         }
     }
 

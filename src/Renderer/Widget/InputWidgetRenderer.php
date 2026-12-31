@@ -222,10 +222,13 @@ final class InputWidgetRenderer implements WidgetRendererInterface
 
         // The sizes (in bytes) that the server asks of the files, for a script
         // of the page that wants to check them before the file is sent.
+        // A size that is not a size is not an attribute: the rule of the file
+        // says it when the file is validated.
         if ($type === 'file') {
+            $sizes = ArrayReader::fromArray($controlOptions, $control->getScope());
             foreach (['min_size' => 'data-min-size', 'max_size' => 'data-max-size'] as $option => $attribute) {
-                $size = $controlOptions[$option] ?? null;
-                $bytes = is_int($size) || is_string($size) ? ByteSize::parse((string) $size) : null;
+                $size = $sizes->get($option, ValueType::oneOf(ValueType::string(), ValueType::int()));
+                $bytes = $size !== null ? ByteSize::parse((string) $size) : null;
                 if ($bytes !== null) {
                     $attrs[$attribute] = (string) $bytes;
                 }

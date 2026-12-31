@@ -499,6 +499,40 @@ final class FormDataProcessorFileTest extends TestCase
         $this->assertTrue($result->isValid());
     }
 
+    public function testImageControlCountsThePixelsAndOpensTheImageWhole(): void
+    {
+        $form = $this->createFormWithImageField(options: ['max_size' => '1M', 'max_pixels' => 512, 'whole' => true]);
+        $image = imagecreatetruecolor(32, 16);
+        ob_start();
+        imagepng($image);
+        $png = (string) ob_get_clean();
+
+        $files = [
+            'whole' => $png,
+            // The header is whole, and the image is cut in its data.
+            'cut' => substr($png, 0, (int) (strlen($png) / 2)),
+            // The header says 32x17 pixels.
+            'too many pixels' => substr($png, 0, 16) . pack('NN', 32, 17) . substr($png, 24),
+        ];
+        $errors = [];
+        foreach ($files as $case => $content) {
+            $file = [
+                'name' => 'photo.png',
+                'type' => 'image/png',
+                'tmp_name' => $this->createTempFile(str_replace(' ', '-', $case) . '.png', $content),
+                'error' => UPLOAD_ERR_OK,
+                'size' => strlen($content),
+            ];
+            $errors[$case] = $this->processor->process($form, ['photo' => $file])->getErrors();
+        }
+
+        $this->assertSame([
+            'whole' => [],
+            'cut' => ['photo' => ['Image is corrupted.']],
+            'too many pixels' => ['photo' => ['Image must not have more than 512 pixels.']],
+        ], $errors);
+    }
+
     // -------------------------------------------------------------------------
     // Regression: non-upload fields must not be broken by the fix
     // -------------------------------------------------------------------------

@@ -46,7 +46,6 @@ use PHPUnit\Framework\TestCase;
 #[UsesClass(\Derafu\Form\Widget\Widget::class)]
 #[UsesClass(\Derafu\Form\Widget\WidgetFactory::class)]
 #[CoversClass(InputActionResolver::class)]
-#[UsesClass(\Derafu\Form\Renderer\Support\UiText::class)]
 final class InputActionResolverActionsTest extends TestCase
 {
     private function field(): FormFieldInterface

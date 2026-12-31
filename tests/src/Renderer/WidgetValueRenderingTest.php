@@ -58,7 +58,6 @@ use Twig\Error\RuntimeError;
 #[UsesClass(\Derafu\Form\Renderer\FormRenderer::class)]
 #[UsesClass(\Derafu\Form\Renderer\FormTwigExtension::class)]
 #[UsesClass(\Derafu\Form\Renderer\Support\InputActionResolver::class)]
-#[UsesClass(\Derafu\Form\Renderer\Support\UiText::class)]
 #[UsesClass(\Derafu\Form\Renderer\WidgetRendererProvider::class)]
 #[UsesClass(\Derafu\Form\Renderer\WidgetRendererRegistry::class)]
 #[UsesClass(\Derafu\Form\Renderer\Widget\SliderWidgetRenderer::class)]

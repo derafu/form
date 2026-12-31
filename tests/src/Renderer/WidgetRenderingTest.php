@@ -48,7 +48,6 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(\Derafu\Form\Renderer\Element\GroupRenderer::class)]
 #[CoversClass(\Derafu\Form\Renderer\Widget\CollectionWidgetRenderer::class)]
 #[CoversClass(\Derafu\Form\Renderer\Support\InputActionResolver::class)]
-#[UsesClass(\Derafu\Form\Renderer\Support\UiText::class)]
 #[CoversClass(\Derafu\Form\Renderer\Support\NumericLimits::class)]
 #[CoversClass(\Derafu\Form\Renderer\FormRenderer::class)]
 #[UsesClass(\Derafu\Form\Abstract\AbstractPropertySchema::class)]

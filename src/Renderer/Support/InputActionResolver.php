@@ -14,6 +14,8 @@ namespace Derafu\Form\Renderer\Support;
 
 use Derafu\Array\ArrayReader;
 use Derafu\Form\Contract\FormFieldInterface;
+use Derafu\Form\Translation\FormTranslationResourceProvider;
+use Derafu\Translation\MessageTranslator;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
@@ -54,18 +56,20 @@ final class InputActionResolver
     ];
 
     /**
+     * The translator of the texts of the package.
+     */
+    private readonly MessageTranslator $translator;
+
+    /**
      * @param TranslatorInterface|null $translator Optional translator used
      * to translate the built-in action labels and the default `copy`
-     * confirmation message. When null, the untranslated (English) text is
-     * used, same as before this parameter existed.
-     * @param string|null $locale The locale to translate to. Only used when
-     * $translator is provided; null defers to the translator's own current
-     * locale at the time each action is resolved.
+     * confirmation message. When null, the text in English is used.
+     * @param string|null $locale The locale to translate to, or `null` for the
+     * translator's own current locale at the time each action is resolved.
      */
-    public function __construct(
-        private readonly ?TranslatorInterface $translator = null,
-        private readonly ?string $locale = null,
-    ) {
+    public function __construct(?TranslatorInterface $translator = null, ?string $locale = null)
+    {
+        $this->translator = new MessageTranslator($translator, FormTranslationResourceProvider::TEXTS_DOMAIN, $locale);
     }
 
     /**
@@ -135,7 +139,7 @@ final class InputActionResolver
 
         // Only translate the built-in default label when it will actually
         // be used; an explicit override is the caller's own text and is
-        // never translated (nor is trans() called needlessly for it).
+        // never translated (nor is the translator called needlessly for it).
         $label = $reader->getString('label') ?? $this->defaultLabel($type);
 
         return [
@@ -180,7 +184,7 @@ final class InputActionResolver
         $property = $field->getProperty();
         $title = $property->getTitle() ?? $property->getName();
 
-        return $this->trans('Value from field "{title}" copied.', ['title' => $title]);
+        return $this->translator->trans('Value from field "{title}" copied.', ['title' => $title]);
     }
 
     /**
@@ -192,22 +196,10 @@ final class InputActionResolver
     private function defaultLabel(?string $type): string
     {
         return match ($type) {
-            'toggle-password' => $this->trans('Toggle password visibility'),
-            'generate-password' => $this->trans('Generate a random password'),
-            'copy' => $this->trans('Copy value'),
+            'toggle-password' => $this->translator->trans('Toggle password visibility'),
+            'generate-password' => $this->translator->trans('Generate a random password'),
+            'copy' => $this->translator->trans('Copy value'),
             default => '',
         };
-    }
-
-    /**
-     * Translates one of this resolver's own UI strings.
-     *
-     * @param string $message The message, in ICU MessageFormat syntax.
-     * @param array<string, mixed> $parameters ICU placeholder values.
-     * @return string
-     */
-    private function trans(string $message, array $parameters = []): string
-    {
-        return UiText::trans($this->translator, $this->locale, $message, $parameters);
     }
 }

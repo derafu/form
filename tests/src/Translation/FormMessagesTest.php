@@ -13,12 +13,11 @@ declare(strict_types=1);
 namespace Derafu\TestsForm\Translation;
 
 use Derafu\Form\Renderer\FormTwigExtension;
-use Derafu\Form\Renderer\Support\InputActionResolver;
-use Derafu\Form\Renderer\Support\UiText;
 use Derafu\Form\Translation\FormTranslationResourceProvider;
 use Derafu\TestsForm\Fixture\FormTestContainer;
 use Derafu\Translation\Lint\MessageMethod;
 use Derafu\Translation\Lint\MessageReference;
+use Derafu\Translation\MessageTranslator;
 use Derafu\Twig\Lint\TwigTranslationAudit;
 use Derafu\Twig\Service\TwigService;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -36,9 +35,9 @@ use PHPUnit\Framework\TestCase;
  * entry in the catalogue fails here, instead of showing in the original language
  * when it is shown.
  *
- * `UiText::trans()` and `InputActionResolver::trans()` are declared here as
- * methods of messages of the domain `form`, so what their callers write is
- * audited. Some calls can not have a literal, by nature, and they are fixed here
+ * `MessageTranslator::trans()` is declared here as the method of the messages
+ * of the domain `form` (the translator of the texts of the package), so what
+ * its callers write is audited. Some calls can not have a literal, by nature, and they are fixed here
  * by their whole call, so any other message that is not a literal makes this
  * test fail:
  *
@@ -47,8 +46,6 @@ use PHPUnit\Framework\TestCase;
  *     written, by `Derafu\Form\Lint\FormTranslationAudit`.
  *   - The message of the exception of a field that is not valid is translated
  *     as it is: it is audited where the exception is thrown.
- *   - `UiText::trans()` translates the message that it is given: it is audited
- *     where it is called.
  */
 #[CoversClass(FormTranslationResourceProvider::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\ChainElementRendererProvider::class)]
@@ -59,7 +56,6 @@ use PHPUnit\Framework\TestCase;
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\FormRenderer::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\FormTwigExtension::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\Support\InputActionResolver::class)]
-#[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\Support\UiText::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\Widget\InputWidgetRenderer::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\Widget\RadioWidgetRenderer::class)]
 #[\PHPUnit\Framework\Attributes\UsesClass(\Derafu\Form\Renderer\Widget\SliderWidgetRenderer::class)]
@@ -93,8 +89,7 @@ final class FormMessagesTest extends TestCase
                 'extensions' => [$renderer],
             ]))->getTwig(),
             messageMethods: [
-                new MessageMethod(InputActionResolver::class, 'trans', domain: 'form', id: 0),
-                new MessageMethod(UiText::class, 'trans', domain: 'form', id: 2),
+                new MessageMethod(MessageTranslator::class, 'trans', domain: 'form', id: 0, domainArgument: 2),
             ]
         );
 
@@ -107,10 +102,10 @@ final class FormMessagesTest extends TestCase
 
         $this->assertSame(
             [
+                'Derafu\\Form\\Factory\\TranslatingFormFactory::create::{closure}: '
+                    . '$this->translator->trans($text, [], $domain)',
                 'Derafu\\Form\\Loader\\PhpFormLoader::load::{closure}: '
                     . '$translator->trans($id, $parameters, $domain)',
-                'Derafu\\Form\\Renderer\\Support\\UiText::trans: '
-                    . '$translatable->trans($translator, $locale)',
             ],
             array_map(fn (MessageReference $reference) => $reference->identity(), $report->dynamicMessages)
         );

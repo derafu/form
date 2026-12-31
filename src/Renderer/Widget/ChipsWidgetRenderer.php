@@ -19,8 +19,9 @@ use Derafu\Form\Contract\Renderer\WidgetRendererInterface;
 use Derafu\Form\Contract\Schema\ArraySchemaInterface;
 use Derafu\Form\Renderer\Support\ControlId;
 use Derafu\Form\Renderer\Support\RequiredField;
-use Derafu\Form\Renderer\Support\UiText;
+use Derafu\Form\Translation\FormTranslationResourceProvider;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException as InvalidArgumentException;
+use Derafu\Translation\MessageTranslator;
 use Derafu\Value\ValueType;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -31,10 +32,15 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  * being written is in an input without a name: the script of the widget
  * (`chips-input.js`) turns what is written into chips. Each chip shows the
  * errors of its item. The button of each chip says which chip it removes, in
- * the language of the translator (see UiText).
+ * the language of the translator.
  */
 final class ChipsWidgetRenderer implements WidgetRendererInterface
 {
+    /**
+     * The translator of the texts of the package.
+     */
+    private readonly MessageTranslator $translator;
+
     /**
      * Constructor.
      *
@@ -43,10 +49,9 @@ final class ChipsWidgetRenderer implements WidgetRendererInterface
      * @param string|null $locale The locale of the names, or `null` for the
      * one of the translator.
      */
-    public function __construct(
-        private readonly ?TranslatorInterface $translator = null,
-        private readonly ?string $locale = null,
-    ) {
+    public function __construct(?TranslatorInterface $translator = null, ?string $locale = null)
+    {
+        $this->translator = new MessageTranslator($translator, FormTranslationResourceProvider::TEXTS_DOMAIN, $locale);
     }
 
     /**
@@ -131,6 +136,6 @@ final class ChipsWidgetRenderer implements WidgetRendererInterface
      */
     private function removeLabel(string $value): string
     {
-        return UiText::trans($this->translator, $this->locale, 'Remove {value}', ['value' => $value]);
+        return $this->translator->trans('Remove {value}', ['value' => $value]);
     }
 }

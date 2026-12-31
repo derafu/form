@@ -24,11 +24,12 @@ use Derafu\Form\Contract\UiSchema\FormUiSchemaInterface;
 use Derafu\Form\Data\FormData;
 use Derafu\Form\Factory\FormUiSchemaFactory;
 use Derafu\Form\Form;
-use Derafu\Form\Renderer\Support\UiText;
 use Derafu\Form\Schema\FormSchema;
+use Derafu\Form\Translation\FormTranslationResourceProvider;
 use Derafu\Form\UiSchema\Control;
 use Derafu\Form\UiSchema\VerticalLayout;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException as InvalidArgumentException;
+use Derafu\Translation\MessageTranslator;
 use Derafu\Value\ValueType;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -42,10 +43,15 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  *   full sub-form rendered inside each.
  *
  * The buttons that add and remove rows have names in the language of the
- * translator (see UiText).
+ * translator.
  */
 final class CollectionWidgetRenderer implements WidgetRendererInterface
 {
+    /**
+     * The translator of the texts of the package.
+     */
+    private readonly MessageTranslator $translator;
+
     /**
      * Constructor.
      *
@@ -54,10 +60,9 @@ final class CollectionWidgetRenderer implements WidgetRendererInterface
      * @param string|null $locale The locale of the names, or `null` for the
      * one of the translator.
      */
-    public function __construct(
-        private readonly ?TranslatorInterface $translator = null,
-        private readonly ?string $locale = null,
-    ) {
+    public function __construct(?TranslatorInterface $translator = null, ?string $locale = null)
+    {
+        $this->translator = new MessageTranslator($translator, FormTranslationResourceProvider::TEXTS_DOMAIN, $locale);
     }
 
     /**
@@ -175,8 +180,8 @@ final class CollectionWidgetRenderer implements WidgetRendererInterface
             'is_simple' => $controls !== null,
             'headers' => $headers,
             'options' => $options,
-            'add_label' => UiText::trans($this->translator, $this->locale, 'Add row'),
-            'remove_label' => UiText::trans($this->translator, $this->locale, 'Remove row'),
+            'add_label' => $this->translator->trans('Add row'),
+            'remove_label' => $this->translator->trans('Remove row'),
         ]);
     }
 

@@ -122,7 +122,6 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(CategorizationRenderer::class)]
 #[CoversClass(ControlRenderer::class)]
 #[CoversClass(InputActionResolver::class)]
-#[UsesClass(\Derafu\Form\Renderer\Support\UiText::class)]
 #[CoversClass(GroupRenderer::class)]
 #[CoversClass(HorizontalLayoutRenderer::class)]
 #[CoversClass(LabelRenderer::class)]

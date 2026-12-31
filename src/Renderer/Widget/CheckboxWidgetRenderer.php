@@ -18,8 +18,9 @@ use Derafu\Form\Contract\Renderer\FormRendererInterface;
 use Derafu\Form\Contract\Renderer\WidgetRendererInterface;
 use Derafu\Form\Contract\Schema\ArraySchemaInterface;
 use Derafu\Form\Renderer\Support\RequiredField;
-use Derafu\Form\Renderer\Support\UiText;
+use Derafu\Form\Translation\FormTranslationResourceProvider;
 use Derafu\Translation\Exception\Logic\TranslatableInvalidArgumentException as InvalidArgumentException;
+use Derafu\Translation\MessageTranslator;
 use Derafu\Value\ValueType;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -41,10 +42,15 @@ use Symfony\Contracts\Translation\TranslatorInterface;
  * checked of all of them. The script of the widget (`checkboxes-widget.js`)
  * filters, checks and keeps that count; the server draws the state of the
  * field as it is. The texts of the widget are in the language of the
- * translator (see UiText).
+ * translator.
  */
 final class CheckboxWidgetRenderer implements WidgetRendererInterface
 {
+    /**
+     * The translator of the texts of the package.
+     */
+    private readonly MessageTranslator $translator;
+
     /**
      * Constructor.
      *
@@ -53,10 +59,9 @@ final class CheckboxWidgetRenderer implements WidgetRendererInterface
      * @param string|null $locale The locale of the texts, or `null` for the
      * one of the translator.
      */
-    public function __construct(
-        private readonly ?TranslatorInterface $translator = null,
-        private readonly ?string $locale = null,
-    ) {
+    public function __construct(?TranslatorInterface $translator = null, ?string $locale = null)
+    {
+        $this->translator = new MessageTranslator($translator, FormTranslationResourceProvider::TEXTS_DOMAIN, $locale);
     }
 
     /**
@@ -149,7 +154,7 @@ final class CheckboxWidgetRenderer implements WidgetRendererInterface
                 'all_checked' => !in_array(false, array_column($groupOptions, 'checked'), true),
                 'select_all_label' => $group['label'] === null
                     ? null
-                    : UiText::trans($this->translator, $this->locale, 'Select all in {group}', ['group' => $group['label']]),
+                    : $this->translator->trans('Select all in {group}', ['group' => $group['label']]),
             ];
         }
 
@@ -169,9 +174,9 @@ final class CheckboxWidgetRenderer implements WidgetRendererInterface
             'checked_count' => $checked,
             'total_count' => count($choices),
             'texts' => [
-                'search' => UiText::trans($this->translator, $this->locale, 'Search'),
-                'select_all' => UiText::trans($this->translator, $this->locale, 'Select all'),
-                'no_match' => UiText::trans($this->translator, $this->locale, 'No option matches the search.'),
+                'search' => $this->translator->trans('Search'),
+                'select_all' => $this->translator->trans('Select all'),
+                'no_match' => $this->translator->trans('No option matches the search.'),
             ],
         ];
 

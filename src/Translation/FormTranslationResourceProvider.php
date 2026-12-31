@@ -21,6 +21,12 @@ use Derafu\Translation\Contract\TranslationResourceProviderInterface;
 final class FormTranslationResourceProvider implements TranslationResourceProviderInterface
 {
     /**
+     * The domain of the texts that the package draws by itself: the names of
+     * the buttons of its widgets and its messages.
+     */
+    public const string TEXTS_DOMAIN = 'form+intl-icu';
+
+    /**
      * {@inheritDoc}
      */
     public function getDirectories(): iterable

@@ -35,6 +35,7 @@ use Derafu\Form\Data\FieldPath;
 use Derafu\Form\Exception\CaptchaUnavailableException;
 use Derafu\Translation\Contract\TranslatableInterface;
 use Derafu\Translation\Exception\Core\TranslatableLogicException as LogicException;
+use Derafu\Translation\MessageTranslator;
 use Derafu\Translation\TranslatableMessage;
 use Derafu\Value\ValueInspector;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -45,6 +46,11 @@ use Throwable;
  */
 final class FormDataProcessor implements FormDataProcessorInterface
 {
+    /**
+     * The translator of the messages of the processing.
+     */
+    private readonly MessageTranslator $translator;
+
     /**
      * Constructor.
      *
@@ -59,11 +65,10 @@ final class FormDataProcessor implements FormDataProcessorInterface
      * (e.g., tests) do not need to change.
      * @param TranslatorInterface|null $translator Optional translator used to
      * translate processing errors that implement TranslatableInterface (e.g.
-     * Derafu\DataProcessor's ValidationException). When null, the untranslated
-     * (English) exception message is used, same as before this parameter
-     * existed.
-     * @param string|null $locale The locale to translate error messages to.
-     * Only used when $translator is provided.
+     * Derafu\DataProcessor's ValidationException). When null, the message of
+     * the exception is used, in English.
+     * @param string|null $locale The locale to translate error messages to, or
+     * `null` for the one of the translator.
      * @param CsrfTokenManagerInterface|null $csrfTokenManager Checks the CSRF
      * token of the forms that are protected (see FormInterface::isCsrfProtected()).
      * A form that is protected can not be processed without it.
@@ -76,11 +81,12 @@ final class FormDataProcessor implements FormDataProcessorInterface
         private readonly FormRulesResolverInterface $resolver,
         private readonly ProcessorInterface $processor,
         private readonly UiSchemaRuleEvaluatorInterface $evaluator = new UiSchemaRuleEvaluator(),
-        private readonly ?TranslatorInterface $translator = null,
+        ?TranslatorInterface $translator = null,
         private readonly ?string $locale = null,
         private readonly ?CsrfTokenManagerInterface $csrfTokenManager = null,
         private readonly ?CaptchaProviderInterface $captchaProvider = null,
     ) {
+        $this->translator = new MessageTranslator($translator);
     }
 
     /**
@@ -608,10 +614,7 @@ final class FormDataProcessor implements FormDataProcessorInterface
      */
     private function translated(TranslatableMessage $message): string
     {
-        return $this->translator !== null
-            ? $message->trans($this->translator, $this->locale)
-            : (string) $message
-        ;
+        return $message->trans($this->translator, $this->locale);
     }
 
     /**
@@ -636,16 +639,16 @@ final class FormDataProcessor implements FormDataProcessorInterface
     /**
      * Resolves the display message for a processing error.
      *
-     * Translates the exception's message when a translator was provided and
-     * the exception supports translation. Otherwise falls back to the
-     * exception's own (English by default) message.
+     * Translates the exception's message when the exception supports
+     * translation (in English without a translator). Otherwise it is the
+     * exception's own message.
      *
      * @param Throwable $e The exception raised while processing a field.
      * @return string
      */
     private function resolveErrorMessage(Throwable $e): string
     {
-        if ($this->translator !== null && $e instanceof TranslatableInterface) {
+        if ($e instanceof TranslatableInterface) {
             return $e->trans($this->translator, $this->locale);
         }
 
